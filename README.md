@@ -2,6 +2,8 @@
 
 A science-fair experiment testing how much extra space around a lung mask helps an X-ray classifier retain signs of Pleural Effusion and Cardiomegaly while limiting sensitivity to a synthetic background mark.
 
+Ahmed and teammates can start with [AHMED_HANDOFF.md](AHMED_HANDOFF.md) for the current Colab setup and project status.
+
 Start with [PROJECT.md](PROJECT.md) for the research question and experiment rules. [SKILLS.md](SKILLS.md) covers tools and skills. [Colab instructions](notebooks/pilot_colab.ipynb) cover the GPU workflow.
 
 ## Repository layout
