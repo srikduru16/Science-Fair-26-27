@@ -1,0 +1,202 @@
+"""Train matched classifiers, select a margin, and score the held-out split."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+import pandas as pd
+import torch
+from sklearn.metrics import average_precision_score, roc_auc_score
+from torch import nn
+from torch.utils.data import DataLoader
+from torchvision.models import densenet121
+
+from .data import LABELS, MARGINS, SPLITS, Xrays, index_png
+
+
+def read_manifest(path):
+    frame = pd.read_csv(path, dtype={"patient": str})
+    if (frame.image.duplicated().any() or frame.patient.isna().any()
+            or set(frame.split) != set(SPLITS)
+            or frame.groupby("patient").split.nunique().max() != 1):
+        raise ValueError("Each image must be unique and each patient must belong to one split.")
+    for split, part in frame.groupby("split"):
+        for label in LABELS:
+            if set(part[label]) != {0, 1}:
+                raise ValueError(f"{split} needs binary labels with both outcomes for {label}.")
+    return frame
+
+
+def write_json(path, payload):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, indent=2) + "\n")
+    temporary.replace(path)
+
+
+def classifier(device):
+    model = densenet121(weights=None, num_classes=len(LABELS))
+    model.features.conv0 = nn.Conv2d(1, 64, kernel_size=7, stride=2, padding=3, bias=False)
+    return model.to(device)
+
+
+def train(model, loader, epochs, learning_rate, device):
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+    loss_fn = nn.BCEWithLogitsLoss()
+    model.train()
+    for epoch in range(epochs):
+        total = 0.0
+        for images, labels in loader:
+            optimizer.zero_grad()
+            loss = loss_fn(model(images.to(device)), labels.to(device))
+            loss.backward()
+            optimizer.step()
+            total += loss.item() * len(images)
+        print(f"  epoch {epoch + 1}/{epochs}  loss {total / len(loader.dataset):.4f}", flush=True)
+
+
+@torch.inference_mode()
+def score(model, loader, device):
+    model.eval()
+    scores, targets, shifts = [], [], []
+    for clean, marked, labels, eligible in loader:
+        clean = clean.to(device)
+        marked = marked.to(device)
+        probabilities = model(clean).sigmoid().cpu().numpy()
+        targets.append(labels.numpy())
+        scores.append(probabilities)
+        if eligible.any():
+            changes = model(marked).sigmoid().cpu().numpy()[eligible.numpy()]
+            shifts.append(np.abs(changes - probabilities[eligible.numpy()]))
+
+    if not shifts:
+        raise ValueError("No images have room for the synthetic artifact. Check the masks.")
+    truth = np.concatenate(targets)
+    scores = np.concatenate(scores)
+    return {
+        "images": len(truth),
+        "artifact_pairs": sum(len(batch) for batch in shifts),
+        "roc_auc": {label: roc_auc_score(truth[:, i], scores[:, i]) for i, label in enumerate(LABELS)},
+        "average_precision": {
+            label: average_precision_score(truth[:, i], scores[:, i]) for i, label in enumerate(LABELS)
+        },
+        "mean_artifact_shift": float(np.concatenate(shifts).mean()),
+    }
+
+
+def compare(results):
+    baseline = results["unmasked"]
+    baseline_shift = baseline["mean_artifact_shift"]
+    table = {}
+    for margin, result in results.items():
+        recovery = {
+            label: result["roc_auc"][label] / baseline["roc_auc"][label]
+            if baseline["roc_auc"][label] > 0 else None
+            for label in ("Effusion", "Cardiomegaly")
+        }
+        suppression = 1 - result["mean_artifact_shift"] / baseline_shift if baseline_shift >= 0.001 else None
+        table[margin] = {
+            **result,
+            "boundary_auc_ratio": recovery,
+            "relative_artifact_suppression": suppression,
+            "meets_targets": (
+                suppression is not None and suppression >= 0.90
+                and all(ratio is not None and ratio >= 0.95 for ratio in recovery.values())
+            ),
+        }
+    return table
+
+
+def plot_tradeoff(table, output):
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+    labels = ("Effusion", "Cardiomegaly")
+    for margin, row in table.items():
+        shift = row["mean_artifact_shift"]
+        auc = sum(row["roc_auc"][label] for label in labels) / len(labels)
+        ax.scatter(shift, auc)
+        ax.annotate("unmasked" if margin == "unmasked" else f"{margin}%",
+                    (shift, auc), xytext=(5, 4), textcoords="offset points")
+    ax.set(xlabel="Mean absolute probability shift under synthetic artifact",
+           ylabel="Mean Effusion and Cardiomegaly ROC-AUC", title="Validation trade-off")
+    ax.margins(x=0.20, y=0.15)
+    fig.savefig(output, dpi=180, bbox_inches="tight")
+    plt.close(fig)
+
+
+def run(args):
+    args.run.mkdir(parents=True, exist_ok=True)
+    manifest_hash = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
+    frame = read_manifest(args.manifest)
+    images, masks = index_png(args.images), index_png(args.masks)
+    missing = set(frame.image) - (images.keys() & masks.keys())
+    if missing:
+        raise ValueError(f"{len(missing)} manifest images are missing an X-ray or mask.")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    config_path = args.run / "config.json"
+    if args.command == "sweep":
+        if args.epochs < 1 or args.batch_size < 2 or args.size < 64 or args.learning_rate <= 0:
+            raise ValueError("Use epochs >= 1, batch size >= 2, size >= 64, and a positive learning rate.")
+        config = {
+            "manifest_sha256": manifest_hash, "epochs": args.epochs, "batch_size": args.batch_size,
+            "size": args.size, "learning_rate": args.learning_rate, "seed": args.seed,
+            "torch_version": str(torch.__version__), "device": device.type,
+        }
+        if config_path.exists():
+            if json.loads(config_path.read_text()) != config:
+                raise ValueError("This run has different settings. Use a new run directory.")
+        else:
+            write_json(config_path, config)
+    else:
+        config = json.loads(config_path.read_text())
+        if config["manifest_sha256"] != manifest_hash:
+            raise ValueError("The manifest differs from the one used in the sweep.")
+
+    def loader(split, margin):
+        training = split == "train"
+        dataset = Xrays(frame[frame.split == split], images, masks, margin, config["size"], paired=not training)
+        return DataLoader(dataset, batch_size=config["batch_size"], shuffle=training,
+                          generator=torch.Generator().manual_seed(config["seed"]))
+
+    print(f"Using {device}", flush=True)
+    validation_path = args.run / "validation.json"
+    if args.command == "sweep":
+        results = {}
+        for margin in MARGINS:
+            checkpoint = args.run / f"{margin}.pt"
+            report = args.run / f"{margin}.json"
+            if report.exists() and checkpoint.exists():
+                results[str(margin)] = json.loads(report.read_text())
+                continue
+            print(f"Margin {margin}", flush=True)
+            torch.manual_seed(config["seed"])
+            model = classifier(device)
+            train(model, loader("train", margin), config["epochs"], config["learning_rate"], device)
+            results[str(margin)] = score(model, loader("validation", margin), device)
+            temporary = checkpoint.with_suffix(".tmp")
+            torch.save(model.state_dict(), temporary)
+            temporary.replace(checkpoint)
+            write_json(report, results[str(margin)])
+
+        table = compare(results)
+        selected = next((margin for margin in MARGINS[:-1] if table[str(margin)]["meets_targets"]), None)
+        plot_tradeoff(table, args.run / "validation.png")
+        write_json(validation_path, {"selected_margin": selected, "conditions": table})
+        print(f"Selected margin: {selected}" if selected is not None else "No margin met both validation targets.")
+    else:
+        report = args.run / "heldout.json"
+        if report.exists():
+            raise ValueError(f"Held-out results already exist at {report}.")
+        selected = json.loads(validation_path.read_text())["selected_margin"]
+        results = {}
+        evaluation_margins = ("unmasked",) if selected is None else ("unmasked", selected)
+        for margin in evaluation_margins:
+            model = classifier(device)
+            state = torch.load(args.run / f"{margin}.pt", map_location=device, weights_only=True)
+            model.load_state_dict(state)
+            results[str(margin)] = score(model, loader("test", margin), device)
+        write_json(report, {"selected_margin": selected, "conditions": compare(results)})
+        print(f"Held-out report: {report}")
