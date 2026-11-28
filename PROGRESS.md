@@ -16,3 +16,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Found 4,999 unique PNG filenames under `/content/drive/MyDrive/images_001`. The first five opened successfully. All 4,999 filenames matched the NIH metadata, representing 1,335 patients.
 - Ahmed ran the six-image TorchXRayVision ChestX-Det PSPNet trial in Colab and shared three overlays. Both lung fields were broadly covered in the three examples shown. This was a visual spot check.
 - Next, generate masks for the 500-image trial using the same settings, check the masks, then verify class counts in each patient-level split. Real-data training and evaluation are pending.
+
+## 2026-11-28 · Team
+
+- Added a plain-language guide explaining the seven classifiers, how validation selects a margin, and how to run the 500-image pilot in Colab after masks are ready. Real-data training remains pending.

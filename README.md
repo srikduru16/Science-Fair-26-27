@@ -6,6 +6,8 @@ Ahmed and teammates can start with [AHMED_HANDOFF.md](AHMED_HANDOFF.md) for the 
 
 Start with [PROJECT.md](PROJECT.md) for the research question and experiment rules. [SKILLS.md](SKILLS.md) covers tools and skills. [Colab instructions](notebooks/pilot_colab.ipynb) cover the GPU workflow.
 
+For a plain-language explanation and step-by-step Colab training instructions, see [TRAINING_GUIDE.md](TRAINING_GUIDE.md).
+
 ## Repository layout
 
 | Location | Purpose |
