@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-11-28 · Mo · 4cc36cb · Record Ahmed's Colab and NIH dataset progress
 - 2026-11-28 · sri koduru · 420d058 · Record team progress and sharing instructions
 - 2026-11-28 · sri koduru · 7900b8d · Publish shared change history in repository
 - 2026-11-27 · sri koduru · 0c84a98 · Add project handoff for Ahmed
