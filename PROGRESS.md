@@ -15,7 +15,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Downloaded NIH's first ChestX-ray14 archive. A direct upload to Colab stopped at 1,652,555,776 bytes, so Ahmed switched to Google Drive and verified the image folder from Colab.
 - Found 4,999 unique PNG filenames under `/content/drive/MyDrive/images_001`. The first five opened successfully. All 4,999 filenames matched the NIH metadata, representing 1,335 patients.
 - Ahmed ran the six-image TorchXRayVision ChestX-Det PSPNet trial in Colab and shared three overlays. Both lung fields were broadly covered in the three examples shown. This was a visual spot check.
-- Next, generate masks for the 500-image trial using the same settings, check the masks, then verify class counts in each patient-level split. Real-data training and evaluation are pending.
+- Ahmed reported that all 500 pilot masks passed the Colab batch's basic file checks with zero failures. Visual review of the batch and class-count checks in each patient-level split are next. Real-data training and evaluation are pending.
 
 ## 2026-11-28 · Team
 
