@@ -10,7 +10,7 @@ Patients are divided into training, validation, and test groups. Every condition
 
 ## Where we are
 
-Ahmed has found 4,999 images in Drive and tested masks on six images, with three overlays visually checked. The next step is generating and checking matching masks for a 500-image pilot. Real-data training has not yet run. See [PROGRESS.md](PROGRESS.md) and [AHMED_HANDOFF.md](AHMED_HANDOFF.md) for the latest details and mask method.
+Ahmed matched 4,999 images to metadata, generated 500 masks that passed basic file checks, and shared 12 random overlays showing broad coverage of both lung fields. The next step is preparing the patient-level splits. Real-data training has not yet run. See [PROGRESS.md](PROGRESS.md) and [AHMED_HANDOFF.md](AHMED_HANDOFF.md) for the latest details and mask method.
 
 ## How to run the 500-image pilot in Colab
 
@@ -46,12 +46,12 @@ print("GPU:", torch.cuda.get_device_name(0) if torch.cuda.is_available() else "u
 
 If the repo is private, Colab must have authorized access; do not put passwords or tokens in a shared notebook. If reusing a Colab session, check that its repository copy has the desired changes before running.
 
-In the next cell, set the paths to your actual files. The image path is the folder Ahmed reported. Replace the mask and metadata paths with the locations you used. The metadata must be the NIH CSV, not its compressed `.gz` file. The names in Drive do not have to match this example.
+In the next cell, set the paths to your actual files. The image path is the folder Ahmed reported. The example uses Ahmed's Drive paths. Adjust them if you saved the files elsewhere. The metadata must be the NIH CSV, not its compressed `.gz` file. The names in Drive do not have to match this example.
 
 ```python
 images = Path("/content/drive/MyDrive/images_001")
-masks = Path("/content/drive/MyDrive/REPLACE_WITH_MASK_FOLDER")
-metadata = Path("/content/drive/MyDrive/REPLACE_WITH_METADATA.csv")
+masks = Path("/content/drive/MyDrive/lung_masks_pilot500")
+metadata = Path("/content/drive/MyDrive/images_001_metadata.csv")
 output = Path("/content/drive/MyDrive/masking-pilot")
 manifest = output / "pilot.csv"
 run_dir = output / "run"
