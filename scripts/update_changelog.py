@@ -11,7 +11,8 @@ with_commits = subprocess.run(
 history = "# Change history\n\n"
 if with_commits.returncode == 0:
     history += subprocess.check_output(
-        [*git, "log", "--date=short", "--format=- %ad · %h · %s"],
+        [*git, "log", "--date=short", "--format=- %ad · %an · %h · %s",
+         "--fixed-strings", "--invert-grep", "--grep=chore: update change history [skip ci]"],
         text=True,
     )
 else:

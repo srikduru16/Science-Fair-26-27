@@ -1,11 +1,16 @@
-name: Generate changelog
+name: Update change history
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: update-change-history
+  cancel-in-progress: false
 
 jobs:
   changelog:
@@ -13,9 +18,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
-      - run: python3 scripts/update_changelog.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: changelog
-          path: CHANGELOG.md
+      - name: Update and publish history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git checkout -B main origin/main
+            python3 scripts/update_changelog.py
+            git add CHANGELOG.md
+            if git diff --cached --quiet; then
+              exit 0
+            fi
+            git commit -m "chore: update change history [skip ci]"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+          done
+          echo "Could not publish the change history after three attempts."
+          exit 1

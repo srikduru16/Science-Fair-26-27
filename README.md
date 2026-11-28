@@ -54,11 +54,4 @@ Replace the example filename with one listed in your manifest. Keep patient imag
 
 ## Automatic change history
 
-`CHANGELOG.md` is generated from Git commits. Once per checkout, enable the supplied hooks and generate the file.
-
-```sh
-git config core.hooksPath .githooks
-python scripts/update_changelog.py
-```
-
-Commits, merges, checkouts, and rebases refresh the local file. Use descriptive commit messages so teammates can see what changed. GitHub Actions also generates a downloadable changelog artifact on pushes once the workflow is on GitHub. Uncommitted edits appear in `git diff`.
+[CHANGELOG.md](CHANGELOG.md) shows the author and message for commits pushed to the main branch. GitHub Actions refreshes this file after each push. Changes need to be committed and pushed before they appear. If you previously enabled this repository's local hooks, run `git config --local --unset core.hooksPath` in your checkout. If the update fails, check the Actions tab for the error and repository settings for Actions write permissions.
