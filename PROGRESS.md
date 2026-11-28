@@ -15,7 +15,16 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Downloaded NIH's first ChestX-ray14 archive. A direct upload to Colab stopped at 1,652,555,776 bytes, so Ahmed switched to Google Drive and verified the image folder from Colab.
 - Found 4,999 unique PNG filenames under `/content/drive/MyDrive/images_001`. The first five opened successfully. All 4,999 filenames matched the NIH metadata, representing 1,335 patients.
 - Ahmed ran the six-image TorchXRayVision ChestX-Det PSPNet trial in Colab and shared three overlays. Both lung fields were broadly covered in the three examples shown. This was a visual spot check.
-- Ahmed reported that all 500 pilot masks passed the Colab batch's basic file checks with zero failures. A visual spot check of 12 randomly selected overlays showed broad coverage of both lung fields in all 12, with some variation at the edges. Preparing the patient-level splits and checking class counts are next. Real-data training and evaluation are pending.
+- Ahmed reported that all 500 pilot masks passed the Colab batch's basic file checks with zero failures. A visual spot check of 12 randomly selected overlays showed broad coverage of both lung fields in all 12, with some variation at the edges.
+- Ahmed saved the 500-image patient split using seed 47, the first seed to pass after seed 42 left validation without a Pneumonia-positive image. Counts below are positive images, and an image can have multiple labels.
+
+| Split | Images | Patients | Pneumonia | Effusion | Cardiomegaly |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Train | 344 | 233 | 4 | 35 | 11 |
+| Validation | 80 | 50 | 1 | 12 | 3 |
+| Test | 76 | 51 | 1 | 10 | 4 |
+
+- Keep the seed-47 manifest fixed across all seven conditions. The small positive counts make this a feasibility run. Training and evaluation on real data are pending.
 
 ## 2026-11-28 · Team
 

@@ -19,7 +19,7 @@ The code has passed three small tests and an end-to-end run with synthetic image
 
 ## Current status
 
-Ahmed mounted Google Drive in Colab and confirmed that `/content/drive/MyDrive/images_001` contains 4,999 unique PNG filenames after the direct Colab archive upload stopped early. The first five PNGs opened successfully. All 4,999 filenames matched the NIH metadata and represent 1,335 patients. Ahmed ran the six-image mask trial and shared three overlays that broadly covered both lung fields. The 500-image mask batch passed the basic file checks with zero failures. All 12 overlays in a random visual spot check broadly covered both lung fields. The dated record is in [PROGRESS.md](PROGRESS.md).
+Ahmed mounted Google Drive in Colab and confirmed that `/content/drive/MyDrive/images_001` contains 4,999 unique PNG filenames after the direct Colab archive upload stopped early. The first five PNGs opened successfully. All 4,999 filenames matched the NIH metadata and represent 1,335 patients. Ahmed ran the six-image mask trial and shared three overlays that broadly covered both lung fields. The 500-image mask batch passed the basic file checks with zero failures. All 12 overlays in a random visual spot check broadly covered both lung fields. Ahmed saved a patient-level split with seed 47. Validation and test each have one Pneumonia-positive image, so the results will be treated as a feasibility check. The dated record is in [PROGRESS.md](PROGRESS.md).
 
 ## Resume in Colab
 
@@ -31,7 +31,7 @@ Ahmed mounted Google Drive in Colab and confirmed that `/content/drive/MyDrive/i
 
 - Record the segmentation model version and weights used for the 500-image trial. Each mask must have the same filename and pixel dimensions as its image, with zero for background and nonzero for lung. Review examples for quality.
 - Connect the temporary Colab image, metadata, and mask paths to the existing training notebook or its command-line interface. The notebook currently expects files under a repository copy on Google Drive. Its default preparation limit is 5,000, so use `--limit 500` for this first sample.
-- Verify each patient-level split has positive and negative examples of every label. The code stops if a split has only one class. Record label counts and revisit the sampling plan if necessary.
+- Reuse the saved seed-47 manifest for the seven training conditions. See PROGRESS.md for the split counts and the limits of the pilot.
 - Run the real-data pilot, check the results, and save checkpoints, the manifest, and reports to persistent storage such as Google Drive. Colab's `/content` files disappear when the runtime ends. Keep dataset terms and fair rules in mind when sharing medical images.
 
 If you want a coding assistant to help, ask it to read this file and continue from the current status. Each teammate should commit and push their work so others can see it. GitHub Actions updates the shared [CHANGELOG.md](CHANGELOG.md) after pushes to main. Changes in a Colab session or on a computer are not automatically pushed to GitHub.
