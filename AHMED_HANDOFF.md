@@ -19,63 +19,17 @@ The code has passed three small tests and an end-to-end run with synthetic image
 
 ## Current status
 
-The team used [NIH ChestX-ray14 on Box](https://nihcc.app.box.com/v/ChestXray-NIHCC). The first archive, `images_001.tar.gz`, was downloaded through a browser and uploaded to a Google Colab session. That upload was incomplete. Colab reported 1,869,010,379 bytes while the NIH listing reports 2,008,470,987 bytes. Extraction failed with an EOFError. **We have not confirmed a successful re-upload or extraction.**
+Ahmed mounted Google Drive in Colab and confirmed that `/content/drive/MyDrive/images_001` contains 4,999 unique PNG filenames after the direct Colab archive upload stopped early. The first five PNGs opened successfully. All 4,999 filenames matched the NIH metadata and represent 1,335 patients. The dated record is in [PROGRESS.md](PROGRESS.md).
 
-Colab sessions are separate and temporary. Ahmed's session will not automatically contain the other person's uploaded archive or outputs. The images, metadata, and masks are not in this repository. Large datasets are ignored by Git to avoid filling the repo and personal storage.
+## Resume in Colab
 
-## Get to the same stage in Colab
-
-1. Open [Google Colab](https://colab.research.google.com/) and create a notebook. A GPU is useful for later training, though extraction can run on a CPU.
-2. Open the NIH link above, select the **images** folder, and download `images_001.tar.gz`. It is about 2 GB. Upload it with Colab's left-hand folder panel to `/content/images_001.tar.gz`. You can remove the computer's download after confirming the upload, if storage is needed.
-3. Run the check below. Wait for the upload to finish or retry it if the size is smaller. The expected size is based on the NIH Box listing. The error `Compressed file ended before the end-of-stream marker was reached` commonly indicates an incomplete archive.
-
-```python
-from pathlib import Path
-
-archive = Path("/content/images_001.tar.gz")
-print(f"Uploaded size: {archive.stat().st_size:,} bytes")
-print("Expected size: 2,008,470,987 bytes")
-```
-
-4. After the upload finishes, run the following cell to extract a reproducible sample of 500 PNGs into temporary Colab storage and download NIH metadata from the TorchXRayVision repository. This is the cell previously attempted, which failed on the incomplete archive. A complete real-data run of this cell has not yet been verified.
-
-```python
-from pathlib import Path
-import gzip
-import random
-import shutil
-import tarfile
-import urllib.request
-
-archive = Path("/content/images_001.tar.gz")
-images = Path("/content/xray_pilot/images")
-images.mkdir(parents=True, exist_ok=True)
-
-if not archive.exists():
-    raise FileNotFoundError("Upload images_001.tar.gz to /content first.")
-
-with tarfile.open(archive, "r:gz") as tar:
-    files = [item for item in tar.getmembers()
-             if item.isfile() and item.name.lower().endswith(".png")]
-    selected = random.Random(42).sample(files, min(500, len(files)))
-    for item in selected:
-        with tar.extractfile(item) as source, (images / Path(item.name).name).open("wb") as target:
-            shutil.copyfileobj(source, target)
-
-metadata_url = (
-    "https://raw.githubusercontent.com/mlmed/torchxrayvision/"
-    "master/torchxrayvision/data/Data_Entry_2017_v2020.csv.gz"
-)
-with urllib.request.urlopen(metadata_url) as response:
-    metadata = gzip.decompress(response.read())
-
-Path("/content/xray_pilot/Data_Entry_2017.csv").write_bytes(metadata)
-print(f"Ready: {len(selected)} X-rays and the metadata.")
-```
+1. Mount Google Drive and use `/content/drive/MyDrive/images_001` as the image folder. The team used [NIH ChestX-ray14 on Box](https://nihcc.app.box.com/v/ChestXray-NIHCC) for the images and the [TorchXRayVision NIH metadata copy](https://raw.githubusercontent.com/mlmed/torchxrayvision/master/torchxrayvision/data/Data_Entry_2017_v2020.csv.gz) for the filename check.
+2. Generate masks for six reproducibly sampled images using [TorchXRayVision ChestX-Det PSPNet](https://github.com/mlmed/torchxrayvision/blob/master/scripts/segmentation.ipynb). Combine the left and right lung predictions at a probability threshold of 0.5, save binary PNGs at the original dimensions in a separate trial folder, and inspect the overlays.
+3. Record the model and weights used, possible overlap with NIH images, and any overlay failures before generating the larger batch.
 
 ## What still needs to be built and verified
 
-- Choose and document a lung-segmentation method and generate matching binary masks for the sample. Each mask must have the same filename and pixel dimensions as its image, with zero for background and nonzero for lung. Review examples for quality. No mask generation is implemented yet.
+- Review the six trial overlays, document the segmentation method, and generate matching binary masks for the sample. Each mask must have the same filename and pixel dimensions as its image, with zero for background and nonzero for lung. Review examples for quality. No mask generation is implemented yet.
 - Connect the temporary Colab image, metadata, and mask paths to the existing training notebook or its command-line interface. The notebook currently expects files under a repository copy on Google Drive. Its default preparation limit is 5,000, so use `--limit 500` for this first sample.
 - Verify each patient-level split has positive and negative examples of every label. The code stops if a split has only one class. Record label counts and revisit the sampling plan if necessary.
 - Run the real-data pilot, check the results, and save checkpoints, the manifest, and reports to persistent storage such as Google Drive. Colab's `/content` files disappear when the runtime ends. Keep dataset terms and fair rules in mind when sharing medical images.

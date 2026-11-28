@@ -6,6 +6,12 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - The team defined the Medical Masking Paradox research question and planned a 500-image trial followed by a possible 5,000-image pilot.
 - The classifier training and evaluation pipeline, Colab notebook, documentation, and Ahmed's handoff were added to the repository. Three tests and a synthetic-data smoke run passed. No real-data model has been trained yet.
-- A teammate opened a Colab notebook, downloaded NIH's first image archive, and uploaded it to Colab. The upload measured 1,869,010,379 bytes, below the expected 2,008,470,987 bytes, and extraction failed with an EOFError. A complete re-upload and successful extraction have not yet been confirmed.
-- The next steps are to finish the upload, extract a sample, obtain the metadata, generate and check matching lung masks, and connect those inputs to the training notebook.
+- A teammate opened a Colab notebook, downloaded NIH's first image archive, and uploaded it to Colab. The upload measured 1,869,010,379 bytes, below the expected 2,008,470,987 bytes, and extraction failed with an EOFError. Ahmed later found a usable image folder on Drive, as recorded below.
 - The shared change history was added to GitHub and updates after commits are pushed to the main branch.
+
+## 2026-11-28 · Ahmed
+
+- Set up the Codex cloud environment for CPU development. The three unit tests passed, and a synthetic run verified data preparation, all seven masking conditions, held-out evaluation, and Grad-CAM. The tested install and startup instructions were saved in the environment draft.
+- Downloaded NIH's first ChestX-ray14 archive. A direct upload to Colab stopped at 1,652,555,776 bytes, so Ahmed switched to Google Drive and verified the image folder from Colab.
+- Found 4,999 unique PNG filenames under `/content/drive/MyDrive/images_001`. The first five opened successfully. All 4,999 filenames matched the NIH metadata, representing 1,335 patients.
+- Next, run the six-image TorchXRayVision ChestX-Det PSPNet trial and review both lungs in the overlays. Trial mask generation and review are still pending. After review, generate and check more matching masks, then prepare the 500-image trial and check class counts in each patient-level split. Real-data training and evaluation are still pending.
