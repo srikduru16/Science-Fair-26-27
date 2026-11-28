@@ -54,4 +54,6 @@ Replace the example filename with one listed in your manifest. Keep patient imag
 
 ## Automatic change history
 
+[PROGRESS.md](PROGRESS.md) records team milestones, including work outside GitHub. Add an entry and commit and push it whenever you make meaningful progress. Coding assistants are instructed to help record progress and remind teammates to push.
+
 [CHANGELOG.md](CHANGELOG.md) shows the author and message for commits pushed to the main branch. GitHub Actions refreshes this file after each push. Changes need to be committed and pushed before they appear. If you previously enabled this repository's local hooks, run `git config --local --unset core.hooksPath` in your checkout. If the update fails, check the Actions tab for the error and repository settings for Actions write permissions.
