@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-11-28 · Mo · 00b7d4a · Record Ahmed's 500-mask batch result
 - 2026-11-28 · sri koduru · df51eae · Explain model training and Colab pilot
 - 2026-11-28 · Mo · e70e1cb · Record Ahmed's initial lung-mask spot check
 - 2026-11-28 · Mo · 4cc36cb · Record Ahmed's Colab and NIH dataset progress
