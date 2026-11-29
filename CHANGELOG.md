@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-11-29 · Mo · 9c32167 · Record Ahmed's full-cohort label counts
 - 2026-11-29 · Mo · ee3e318 · Record Ahmed's held-out pilot evaluation
 - 2026-11-29 · Mo · 1e447e4 · Record Ahmed's pilot validation results
 - 2026-11-29 · Mo · 88d022f · Record completion of Ahmed's real-data pilot sweep
