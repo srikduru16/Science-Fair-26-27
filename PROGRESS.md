@@ -24,7 +24,9 @@ Add a short entry whenever you make meaningful progress, including work done in 
 | Validation | 80 | 50 | 1 | 12 | 3 |
 | Test | 76 | 51 | 1 | 10 | 4 |
 
-- Keep the seed-47 manifest fixed across all seven conditions. The small positive counts make this a feasibility run. Ahmed reported that the seven-condition real-data sweep exited successfully in Colab. Validation report review and the held-out evaluation are pending.
+- Keep the seed-47 manifest fixed across all seven conditions. The small positive counts make this a feasibility run. Ahmed reported that the seven-condition real-data sweep exited successfully in Colab. Ahmed shared the validation report for 80 images and 79 artifact pairs.
+
+- No mask margin met the validation targets. The tight mask eliminated the measured shift from the synthetic mark but retained 84.2% of baseline Effusion ROC-AUC and 82.9% of baseline Cardiomegaly ROC-AUC. The 5% margin retained 98.8% and 62.8%, respectively, and reduced the shift by 35.3%. Validation had one Pneumonia-positive image and three Cardiomegaly-positive images. The held-out evaluation of the unmasked baseline is next.
 
 ## 2026-11-28 · Team
 
