@@ -26,7 +26,9 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - Keep the seed-47 manifest fixed across all seven conditions. The small positive counts make this a feasibility run. Ahmed reported that the seven-condition real-data sweep exited successfully in Colab. Ahmed shared the validation report for 80 images and 79 artifact pairs.
 
-- No mask margin met the validation targets. The tight mask eliminated the measured shift from the synthetic mark but retained 84.2% of baseline Effusion ROC-AUC and 82.9% of baseline Cardiomegaly ROC-AUC. The 5% margin retained 98.8% and 62.8%, respectively, and reduced the shift by 35.3%. Validation had one Pneumonia-positive image and three Cardiomegaly-positive images. The held-out evaluation of the unmasked baseline is next.
+- No mask margin met the validation targets. The tight mask eliminated the measured shift from the synthetic mark but retained 84.2% of baseline Effusion ROC-AUC and 82.9% of baseline Cardiomegaly ROC-AUC. The 5% margin retained 98.8% and 62.8%, respectively, and reduced the shift by 35.3%. Validation had one Pneumonia-positive image and three Cardiomegaly-positive images.
+
+- Ahmed shared the held-out report for 76 test X-rays and 75 synthetic-mark pairs. Because validation selected no margin, the report scored the unmasked baseline. Test ROC-AUC was 0.187 for Pneumonia, 0.477 for Effusion, and 0.608 for Cardiomegaly. The mean prediction shift from adding the synthetic mark was 0.00488. The test group had one Pneumonia-positive and four Cardiomegaly-positive X-rays. Next, count positive patients across the 4,999 matched images before planning a larger trial.
 
 ## 2026-11-28 · Team
 
