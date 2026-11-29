@@ -24,8 +24,8 @@ Add a short entry whenever you make meaningful progress, including work done in 
 | Validation | 80 | 50 | 1 | 12 | 3 |
 | Test | 76 | 51 | 1 | 10 | 4 |
 
-- Keep the seed-47 manifest fixed across all seven conditions. The small positive counts make this a feasibility run. Training and evaluation on real data are pending.
+- Keep the seed-47 manifest fixed across all seven conditions. The small positive counts make this a feasibility run. Ahmed reported that the seven-condition real-data sweep exited successfully in Colab. Validation report review and the held-out evaluation are pending.
 
 ## 2026-11-28 · Team
 
-- Added a plain-language guide explaining the seven classifiers, how validation selects a margin, and how to run the 500-image pilot in Colab after masks are ready. Real-data training remains pending.
+- Added a plain-language guide explaining the seven classifiers, how validation selects a margin, and how to run the 500-image pilot in Colab after masks are ready.
