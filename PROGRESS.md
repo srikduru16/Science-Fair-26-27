@@ -28,7 +28,8 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - No mask margin met the validation targets. The tight mask eliminated the measured shift from the synthetic mark but retained 84.2% of baseline Effusion ROC-AUC and 82.9% of baseline Cardiomegaly ROC-AUC. The 5% margin retained 98.8% and 62.8%, respectively, and reduced the shift by 35.3%. Validation had one Pneumonia-positive image and three Cardiomegaly-positive images.
 
-- Ahmed shared the held-out report for 76 test X-rays and 75 synthetic-mark pairs. Because validation selected no margin, the report scored the unmasked baseline. Test ROC-AUC was 0.187 for Pneumonia, 0.477 for Effusion, and 0.608 for Cardiomegaly. The mean prediction shift from adding the synthetic mark was 0.00488. The test group had one Pneumonia-positive and four Cardiomegaly-positive X-rays. Next, count positive patients across the 4,999 matched images before planning a larger trial.
+- Ahmed shared the held-out report for 76 test X-rays and 75 synthetic-mark pairs. Because validation selected no margin, the report scored the unmasked baseline. Test ROC-AUC was 0.187 for Pneumonia, 0.477 for Effusion, and 0.608 for Cardiomegaly. The mean prediction shift from adding the synthetic mark was 0.00488. The test group had one Pneumonia-positive and four Cardiomegaly-positive X-rays.
+- Ahmed counted positives across all 4,999 metadata-matched X-rays. Pneumonia had 65 positive X-rays from 48 patients, Effusion had 487 from 177, and Cardiomegaly had 196 from 93. Next, check how many positive patients were absent from the 500-image pilot before choosing a fresh test group for the larger trial.
 
 ## 2026-11-28 · Team
 
