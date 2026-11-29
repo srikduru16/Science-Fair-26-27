@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-11-29 · Mo · 1e447e4 · Record Ahmed's pilot validation results
 - 2026-11-29 · Mo · 88d022f · Record completion of Ahmed's real-data pilot sweep
 - 2026-11-28 · Mo · aa4060c · Record Ahmed's seed-47 patient split
 - 2026-11-28 · Mo · ac8c476 · Record Ahmed's pilot mask spot check and Colab paths
