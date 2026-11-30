@@ -1,8 +1,11 @@
+from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
+import pandas as pd
 
-from masking.data import add_artifact, apply_margin
+from masking.data import LABELS, add_artifact, apply_margin, fresh_patient_pools
 from masking.experiment import compare
 
 
@@ -33,6 +36,32 @@ class ExperimentTests(unittest.TestCase):
         table = compare({"unmasked": result, "0": {**result, "mean_artifact_shift": 0}})
         self.assertIsNone(table["0"]["relative_artifact_suppression"])
         self.assertFalse(table["0"]["meets_targets"])
+
+    def test_classification_only_report_has_no_artifact_measurement(self):
+        baseline = {"roc_auc": {"Effusion": 0.7, "Cardiomegaly": 0.6}, "mean_artifact_shift": None}
+        result = compare({"unmasked": baseline})["unmasked"]
+        self.assertIsNone(result["relative_artifact_suppression"])
+        self.assertFalse(result["meets_targets"])
+
+    def test_fresh_validation_and_test_exclude_prior_patients(self):
+        # Each patient has an image with all three labels and an image with none.
+        frame = pd.DataFrame(
+            [{"patient": str(patient), **dict.fromkeys(LABELS, positive)}
+             for patient in range(20) for positive in (0, 1)]
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            prior = Path(directory) / "pilot.csv"
+            prior.write_text("patient\n0\n1\n2\n3\n")
+            pools = fresh_patient_pools(frame, prior, seed=42, min_positive_patients=3)
+            with self.assertRaisesRegex(ValueError, "Too few fresh positive patients"):
+                fresh_patient_pools(frame, prior, seed=42, min_positive_patients=9)
+
+        training, validation, test = (set(pool.patient) for pool in pools)
+        self.assertTrue({"0", "1", "2", "3"} <= training)
+        self.assertTrue(training.isdisjoint(validation | test) and validation.isdisjoint(test))
+        self.assertEqual(len(training | validation | test), 20)
+        for pool in pools:
+            self.assertTrue((pool.groupby("patient")[list(LABELS)].max().sum() >= 3).all())
 
 
 if __name__ == "__main__":

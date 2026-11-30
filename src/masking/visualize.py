@@ -1,17 +1,17 @@
 """Render a qualitative Grad-CAM overlay for a preselected image."""
 
-import json
+import hashlib
 
 import matplotlib
 import numpy as np
 import torch
 
-from .data import LABELS, Xrays, index_png
-from .experiment import classifier, read_manifest
+from .data import LABELS, Xrays
+from .experiment import index_run_inputs, load_classifier, read_manifest, read_run_config
 
 
 def render(args):
-    config = json.loads((args.run / "config.json").read_text())
+    config = read_run_config(args.run, hashlib.sha256(args.manifest.read_bytes()).hexdigest())
     frame = read_manifest(args.manifest)
     row = frame[frame.image == args.image]
     if row.empty:
@@ -19,12 +19,11 @@ def render(args):
     if row.iloc[0].split == "test" and not (args.run / "heldout.json").exists():
         raise ValueError("Finish held-out evaluation before inspecting test examples.")
     margin = "unmasked" if args.margin == "unmasked" else int(args.margin)
-    dataset = Xrays(row, index_png(args.images), index_png(args.masks), margin, config["size"])
+    images, masks = index_run_inputs(args, config)
+    dataset = Xrays(row, images, masks, margin, config["size"])
     image, _ = dataset[0]
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = classifier(device)
-    model.load_state_dict(torch.load(args.run / f"{margin}.pt", map_location=device, weights_only=True))
-    model.eval()
+    model = load_classifier(args.run / f"{margin}.pt", device, config)
 
     pixels = torch.from_numpy(image).unsqueeze(0).to(device)
     features = model.features(pixels)

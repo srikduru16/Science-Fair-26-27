@@ -143,6 +143,84 @@ run_project("sweep", "--run", output / "run-balanced", "--balance-labels")
 
 Use a new run folder and keep the completed pilot and its reports as your reference. Use a fresh test group when measuring generalization after selecting a training recipe. This option can change how the model learns from rare positives. Its real-data effect remains to be measured.
 
+## Improve the whole-image model
+
+Start with a GPU Colab runtime, mounted Drive, and the repository setup cell above. This follow-up compares two training recipes on the same larger split. The first starts with random weights. The second starts with ImageNet weights and gives rare positive labels extra weight. This comparison measures the two changes together.
+
+### Plan the split
+
+Run this cell with the 4,999 images and their CSV in the same locations used for the pilot. It uses a new folder and makes a fixed split before training. Every patient from the pilot who is in the new manifest is assigned to training. The code reserves roughly 15% of the full cohort's patients for each of validation and test, and requires at least five distinct positive patients for each label in each split. Five is a feasibility floor. Larger counts will give more reliable scores.
+
+```python
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+repo = Path("/content/Science-Fair-26-27")
+subprocess.run(["git", "-C", str(repo), "pull", "--ff-only"], check=True)
+root = Path("/content/drive/MyDrive")
+output = root / "masking-followup"
+manifest = output / "split.csv"
+
+def followup(command, *options):
+    subprocess.run(
+        [
+            sys.executable, "-m", "masking", command,
+            "--images", str(root / "images_001"),
+            "--manifest", str(manifest), *map(str, options),
+        ],
+        cwd=repo,
+        env={**os.environ, "PYTHONPATH": str(repo / "src")},
+        check=True,
+    )
+
+if not manifest.exists():
+    followup(
+        "prepare", "--metadata", root / "images_001_metadata.csv",
+        "--prior-manifest", root / "masking-pilot" / "pilot.csv",
+        "--limit", 4999, "--min-positive-patients", 5, "--seed", 42,
+    )
+else:
+    print(f"Reusing {manifest}")
+```
+
+Review the printed positive patient counts before starting training. If the planner cannot meet the minimum, add more eligible positive patients before proceeding. Keep the saved manifest fixed across recipes.
+
+### Compare two training recipes
+
+Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.
+
+```python
+recipes = {
+    "random-start": (),
+    "imagenet-weighted": ("--imagenet", "--balance-labels"),
+}
+for name, flags in recipes.items():
+    run_dir = output / name
+    followup("sweep", "--run", run_dir, "--baseline-only", *flags)
+    report = json.loads((run_dir / "validation.json").read_text())
+    scores = report["conditions"]["unmasked"]
+    ap = scores["average_precision"]
+    print(name, "validation AUROC:", scores["roc_auc"])
+    print(name, "validation AP:", ap, "mean AP:", sum(ap.values()) / len(ap))
+```
+
+Use mean validation average precision as the primary comparison and inspect the three individual label scores. After choosing the recipe, set `chosen` to its folder name and run the held-out test once:
+
+```python
+chosen = "REPLACE_WITH_RECIPE_SELECTED_ON_VALIDATION"
+if chosen not in recipes:
+    raise ValueError("Set chosen to random-start or imagenet-weighted.")
+run_dir = output / chosen
+if not (run_dir / "heldout.json").is_file():
+    followup("evaluate", "--run", run_dir)
+print((run_dir / "heldout.json").read_text())
+```
+
+This follow-up compares how well the models rank diseases. The synthetic stripe and mask trade-off require a separate sweep with matching masks. To compare the training recipes, use their scores on the same split. The original pilot used a different set of patients.
+
 ## How we choose a margin
 
 For each condition, report ROC-AUC and average precision for each disease. ROC-AUC measures how well predictions rank positive cases above negative cases. For Effusion and Cardiomegaly, the current rule requires at least 95% of the unmasked model's ROC-AUC for each condition. For example, 95% of an unmasked ROC-AUC of 0.80 is 0.76.

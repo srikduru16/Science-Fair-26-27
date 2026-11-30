@@ -13,12 +13,17 @@ def main():
     for command in ("prepare", "sweep", "evaluate", "gradcam", "predict"):
         options = commands.add_parser(command)
         options.add_argument("--images", type=Path, required=True)
-        options.add_argument("--masks", type=Path, required=True)
+        options.add_argument("--masks", type=Path,
+                             help="Lung masks. May be omitted when planning a split or testing classification only.")
         options.add_argument("--manifest", type=Path, default=Path("data/pilot.csv"))
         if command == "prepare":
             options.add_argument("--metadata", type=Path, required=True)
             options.add_argument("--limit", type=int, default=5000)
             options.add_argument("--seed", type=int, default=42)
+            options.add_argument("--prior-manifest", type=Path,
+                                 help="Keep patients from this earlier experiment in training.")
+            options.add_argument("--min-positive-patients", type=int, default=1,
+                                 help="Minimum positive patients per label and split with --prior-manifest.")
         else:
             options.add_argument("--run", type=Path, default=Path("runs/pilot"))
         if command in ("gradcam", "predict"):
@@ -34,6 +39,10 @@ def main():
             options.add_argument("--size", type=int, default=224)
             options.add_argument("--learning-rate", type=float, default=0.0003)
             options.add_argument("--seed", type=int, default=42)
+            options.add_argument("--imagenet", action="store_true",
+                                 help="Initialize DenseNet with ImageNet weights, then fine-tune on X-rays.")
+            options.add_argument("--baseline-only", action="store_true",
+                                 help="Train and validate only the whole-image model.")
             options.add_argument(
                 "--balance-labels", action="store_true",
                 help="Give rare positive labels more weight using training counts only.",
@@ -42,7 +51,8 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "prepare":
-            prepare(args.metadata, args.images, args.masks, args.manifest, args.limit, args.seed)
+            prepare(args.metadata, args.images, args.masks, args.manifest, args.limit, args.seed,
+                    prior_manifest=args.prior_manifest, min_positive_patients=args.min_positive_patients)
         elif args.command == "gradcam":
             from .visualize import render
 

@@ -23,31 +23,72 @@ def index_png(root):
     return files
 
 
-def prepare(metadata, images, masks, output, limit, seed):
+def fresh_patient_pools(frame, prior_manifest, seed, min_positive_patients):
+    prior = pd.read_csv(prior_manifest, dtype={"patient": str})
+    if "patient" not in prior or prior.empty or prior.patient.isna().any():
+        raise ValueError("The prior manifest must contain patient IDs.")
+    by_patient = frame.groupby("patient", sort=True)[list(LABELS)]
+    positives = by_patient.max()
+    negatives = by_patient.min().eq(0)
+    fresh = np.flatnonzero(~positives.index.isin(prior.patient))
+    group_size = max(1, round(0.15 * len(positives)))
+    if len(fresh) < 2 * group_size or len(positives) <= 2 * group_size:
+        raise ValueError("Too few fresh patients to reserve validation and test groups.")
+
+    fresh_counts = positives.iloc[fresh].sum()
+    if (fresh_counts < 2 * min_positive_patients).any():
+        raise ValueError(f"Too few fresh positive patients for both groups: {fresh_counts.to_dict()}.")
+
+    positive_matrix = positives.to_numpy()
+    negative_matrix = negatives.to_numpy()
+    rng = np.random.default_rng(seed)
+    for _ in range(512):
+        heldout = rng.permutation(fresh)[:2 * group_size]
+        train = np.ones(len(positives), dtype=bool)
+        train[heldout] = False
+        groups = (np.flatnonzero(train), heldout[:group_size], heldout[group_size:])
+        if all((positive_matrix[group].sum(axis=0) >= min_positive_patients).all()
+               and negative_matrix[group].any(axis=0).all() for group in groups):
+            return tuple(frame[frame.patient.isin(positives.index[group])] for group in groups)
+    raise ValueError(
+        f"No split met the minimum of {min_positive_patients} positive patients per label "
+        "in 512 seeded attempts. Add more eligible positive patients or revise the plan."
+    )
+
+
+def prepare(metadata, images, masks, output, limit, seed, *, prior_manifest=None, min_positive_patients=1):
     if limit < 10:
         raise ValueError("The image limit must be at least 10.")
+    if min_positive_patients < 1 or (min_positive_patients != 1 and prior_manifest is None):
+        raise ValueError("Use a positive minimum and supply --prior-manifest to set it above 1.")
     frame = pd.read_csv(metadata, dtype={"Patient ID": str})
     frame = frame[["Image Index", "Patient ID", "Finding Labels"]].rename(
         columns={"Image Index": "image", "Patient ID": "patient", "Finding Labels": "findings"}
     )
     if frame.isna().any().any() or frame.image.duplicated().any():
         raise ValueError("Metadata must contain unique image names, patient IDs and findings.")
-    available = index_png(images).keys() & index_png(masks).keys()
+    available = set(index_png(images))
+    if masks is not None:
+        available.intersection_update(index_png(masks))
     frame = frame[frame.image.isin(available)].sort_values("image").reset_index(drop=True)
     if len(frame) < limit:
-        raise ValueError(f"Requested {limit} images but found {len(frame)} image/mask pairs in metadata.")
+        kind = "image/mask pairs" if masks is not None else "images"
+        raise ValueError(f"Requested {limit} images but found {len(frame)} {kind} in metadata.")
 
     for label in LABELS:
         frame[label] = frame.findings.str.split("|", regex=False).map(lambda findings: int(label in findings))
 
     # Select the pilot once, then keep every patient's images in one split.
     frame = frame.sample(n=limit, random_state=seed).sort_values("image")
-    first = GroupShuffleSplit(n_splits=1, train_size=0.70, random_state=seed)
-    train, remaining = next(first.split(frame, groups=frame.patient))
-    rest = frame.iloc[remaining]
-    second = GroupShuffleSplit(n_splits=1, train_size=0.5, random_state=seed + 1)
-    validation, test = next(second.split(rest, groups=rest.patient))
-    pools = (frame.iloc[train], rest.iloc[validation], rest.iloc[test])
+    if prior_manifest is not None:
+        pools = fresh_patient_pools(frame, prior_manifest, seed, min_positive_patients)
+    else:
+        first = GroupShuffleSplit(n_splits=1, train_size=0.70, random_state=seed)
+        train, remaining = next(first.split(frame, groups=frame.patient))
+        rest = frame.iloc[remaining]
+        second = GroupShuffleSplit(n_splits=1, train_size=0.5, random_state=seed + 1)
+        validation, test = next(second.split(rest, groups=rest.patient))
+        pools = (frame.iloc[train], rest.iloc[validation], rest.iloc[test])
     parts = []
     for split, pool in zip(SPLITS, pools):
         part = pool.assign(split=split)
@@ -57,6 +98,9 @@ def prepare(metadata, images, masks, output, limit, seed):
         parts.append(part)
         print(f"{split}: {len(part)} images, {part.patient.nunique()} patients, "
               f"positive labels {part[list(LABELS)].sum().to_dict()}")
+        if prior_manifest is not None:
+            counts = part.groupby("patient")[list(LABELS)].max().sum().to_dict()
+            print(f"  positive patients: {counts}")
 
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -116,18 +160,22 @@ class Xrays(Dataset):
 
     def __getitem__(self, index):
         row = self.frame.iloc[index]
-        with Image.open(self.images[row.image]) as source, Image.open(self.masks[row.image]) as source_mask:
-            if source.size != source_mask.size:
-                raise ValueError(f"Image and mask sizes differ for {row.image}. Align them before training.")
-            size = (self.size, self.size)
+        size = (self.size, self.size)
+        with Image.open(self.images[row.image]) as source:
+            original_size = source.size
             image = np.asarray(source.convert("L").resize(size, Image.Resampling.BILINEAR),
                                dtype=np.float32) / 255
+        labels = row[list(LABELS)].to_numpy(dtype=np.float32)
+        if self.masks is None:
+            return image[None], labels
+        with Image.open(self.masks[row.image]) as source_mask:
+            if original_size != source_mask.size:
+                raise ValueError(f"Image and mask sizes differ for {row.image}. Align them before training.")
             mask = np.asarray(source_mask.convert("L").resize(size, Image.Resampling.NEAREST)) > 0
         if not mask.any() or mask.all():
             raise ValueError(f"Empty or full lung mask for {row.image}.")
         keep = apply_margin(mask, self.margin)
         clean = (image * keep)[None]
-        labels = row[list(LABELS)].to_numpy(dtype=np.float32)
         if self.paired:
             marked, eligible = add_artifact(image, mask)
             return clean, (marked * keep)[None], labels, eligible
