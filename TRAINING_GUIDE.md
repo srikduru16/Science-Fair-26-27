@@ -10,7 +10,7 @@ Patients are divided into training, validation, and test groups. Every condition
 
 ## Where we are
 
-Ahmed matched 4,999 images to metadata, generated 500 masks that passed basic file checks, and shared 12 random overlays showing broad coverage of both lung fields. The next step is preparing the patient-level splits. Real-data training has not yet run. See [PROGRESS.md](PROGRESS.md) and [AHMED_HANDOFF.md](AHMED_HANDOFF.md) for the latest details and mask method.
+Ahmed completed the 500-image sweep on the seed-47 patient split. No margin met the validation targets, so the held-out test scored the unmasked model. See [PILOT_RESULTS.md](PILOT_RESULTS.md) for the submission summary and [PROGRESS.md](PROGRESS.md) for the run history.
 
 ## How to run the 500-image pilot in Colab
 
@@ -69,7 +69,7 @@ def run_project(command, *extra):
     ], cwd=repo, check=True)
 ```
 
-Once the paths are correct and at least 500 eligible image/mask pairs exist, create the fixed sample and patient-level split:
+Ahmed's completed run already has a seed-47 manifest. Reuse that file to reproduce the pilot. For a fresh 500-image run without an existing manifest, prepare a patient-level split:
 
 ```python
 run_project("prepare", "--metadata", metadata, "--limit", 500, "--seed", 42)
@@ -93,6 +93,16 @@ print((run_dir / "heldout.json").read_text())
 ```
 
 If no margin met the validation targets, the report evaluates the unmasked baseline and records that no margin was selected. Keep the test group held out during model selection.
+
+## Optional training for rare labels
+
+For a follow-up, `--balance-labels` gives mistakes on rare positive labels more weight during training. For each label the positive weight is the square root of the training negatives divided by the training positives, with a minimum of 1. Every mask condition uses the same training-only weights, which are saved in `config.json`.
+
+```python
+run_project("sweep", "--run", output / "run-balanced", "--balance-labels")
+```
+
+Use a new run folder and keep the completed pilot and its reports as your reference. Use a fresh test group when measuring generalization after selecting a training recipe. This option can change how the model learns from rare positives. Its real-data effect remains to be measured.
 
 ## How we choose a margin
 

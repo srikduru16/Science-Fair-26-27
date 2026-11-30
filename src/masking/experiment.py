@@ -41,9 +41,16 @@ def classifier(device):
     return model.to(device)
 
 
-def train(model, loader, epochs, learning_rate, device):
+def training_positive_weights(training_frame):
+    counts = training_frame[list(LABELS)].sum()
+    # Temper inverse-frequency weighting to limit the influence of very rare labels.
+    weights = np.sqrt((len(training_frame) - counts) / counts).clip(lower=1.0)
+    return weights.to_dict()
+
+
+def train(model, loader, epochs, learning_rate, device, positive_weights=None):
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
-    loss_fn = nn.BCEWithLogitsLoss()
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=positive_weights)
     model.train()
     for epoch in range(epochs):
         total = 0.0
@@ -137,6 +144,7 @@ def run(args):
         raise ValueError(f"{len(missing)} manifest images are missing an X-ray or mask.")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     config_path = args.run / "config.json"
+    positive_weights = None
     if args.command == "sweep":
         if args.epochs < 1 or args.batch_size < 2 or args.size < 64 or args.learning_rate <= 0:
             raise ValueError("Use epochs >= 1, batch size >= 2, size >= 64, and a positive learning rate.")
@@ -145,6 +153,12 @@ def run(args):
             "size": args.size, "learning_rate": args.learning_rate, "seed": args.seed,
             "torch_version": str(torch.__version__), "device": device.type,
         }
+        if args.balance_labels:
+            weights = training_positive_weights(frame[frame.split == "train"])
+            config["positive_label_weights"] = weights
+            positive_weights = torch.tensor(
+                [weights[label] for label in LABELS], dtype=torch.float32, device=device,
+            )
         if config_path.exists():
             if json.loads(config_path.read_text()) != config:
                 raise ValueError("This run has different settings. Use a new run directory.")
@@ -174,7 +188,8 @@ def run(args):
             print(f"Margin {margin}", flush=True)
             torch.manual_seed(config["seed"])
             model = classifier(device)
-            train(model, loader("train", margin), config["epochs"], config["learning_rate"], device)
+            train(model, loader("train", margin), config["epochs"], config["learning_rate"],
+                  device, positive_weights)
             results[str(margin)] = score(model, loader("validation", margin), device)
             temporary = checkpoint.with_suffix(".tmp")
             torch.save(model.state_dict(), temporary)

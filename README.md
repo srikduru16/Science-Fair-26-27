@@ -8,6 +8,8 @@ Start with [PROJECT.md](PROJECT.md) for the research question and experiment rul
 
 For a plain-language explanation and step-by-step Colab training instructions, see [TRAINING_GUIDE.md](TRAINING_GUIDE.md).
 
+The completed 500-image experiment is summarized in [PILOT_RESULTS.md](PILOT_RESULTS.md).
+
 ## Repository layout
 
 | Location | Purpose |

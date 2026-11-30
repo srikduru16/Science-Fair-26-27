@@ -6,7 +6,7 @@ Hi Ahmed! This is the shared science-fair project. Start here to catch up, and a
 
 We're investigating whether expanding a lung mask around chest X-rays preserves signs of diseases near the lung boundary while reducing a model's sensitivity to background artifacts. The experiment compares seven conditions: 0%, 5%, 10%, 15%, 20%, 25%, and an unmasked baseline. The classifier predicts Pneumonia, Effusion, and Cardiomegaly. See [PROJECT.md](PROJECT.md) for the full research plan and selection rule.
 
-The code trains a separate DenseNet-121 model per condition and selects a margin using validation data. Its shortcut test uses an artificial striped mark. This tests sensitivity to that particular mark, and more work is needed to assess real artifacts. We have not trained or evaluated on real images yet.
+The code trains a separate DenseNet-121 model per condition and selects a margin using validation data. Its shortcut test uses an artificial striped mark. See [PILOT_RESULTS.md](PILOT_RESULTS.md) for the completed real-data experiment and its limitations.
 
 ## What's in GitHub
 
@@ -27,11 +27,10 @@ Ahmed mounted Google Drive in Colab and confirmed that `/content/drive/MyDrive/i
 2. Generate masks for six reproducibly sampled images using [TorchXRayVision ChestX-Det PSPNet](https://github.com/mlmed/torchxrayvision/blob/master/scripts/segmentation.ipynb). Combine the left and right lung predictions at a probability threshold of 0.5, save binary PNGs at the original dimensions in a separate trial folder, and inspect the overlays.
 3. Record the model and weights used, possible overlap with NIH images, and any overlay failures before generating the larger batch.
 
-## What still needs to be built and verified
+## Submission and follow-up
 
-- Record the segmentation model version and weights used for the 500-image trial. Each mask must have the same filename and pixel dimensions as its image, with zero for background and nonzero for lung. Review examples for quality.
-- Connect the temporary Colab image, metadata, and mask paths to the existing training notebook or its command-line interface. The notebook currently expects files under a repository copy on Google Drive. Its default preparation limit is 5,000, so use `--limit 500` for this first sample.
-- Reuse the saved seed-47 manifest for the seven training conditions. See PROGRESS.md for the split counts and the limits of the pilot.
-- Run the real-data pilot, check the results, and save checkpoints, the manifest, and reports to persistent storage such as Google Drive. Colab's `/content` files disappear when the runtime ends. Keep dataset terms and fair rules in mind when sharing medical images.
+- Use [PILOT_RESULTS.md](PILOT_RESULTS.md) for the write-up. The run outputs are in Drive under `masking-pilot/run`, and the fixed seed-47 split is in `masking-pilot/pilot.csv`.
+- Record the segmentation package version and weights used for reproducibility.
+- A follow-up can try the optional rare-label weighting described in [TRAINING_GUIDE.md](TRAINING_GUIDE.md). The mode ran successfully on synthetic images. A real-data comparison needs a separate run and a fresh patient-level test group.
 
 If you want a coding assistant to help, ask it to read this file and continue from the current status. Each teammate should commit and push their work so others can see it. GitHub Actions updates the shared [CHANGELOG.md](CHANGELOG.md) after pushes to main. Changes in a Colab session or on a computer are not automatically pushed to GitHub.

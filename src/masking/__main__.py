@@ -32,6 +32,10 @@ def main():
             options.add_argument("--size", type=int, default=224)
             options.add_argument("--learning-rate", type=float, default=0.0003)
             options.add_argument("--seed", type=int, default=42)
+            options.add_argument(
+                "--balance-labels", action="store_true",
+                help="Give rare positive labels more weight using training counts only.",
+            )
 
     args = parser.parse_args()
     try:

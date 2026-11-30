@@ -5,7 +5,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 ## Progress so far
 
 - The team defined the Medical Masking Paradox research question and planned a 500-image trial followed by a possible 5,000-image pilot.
-- The classifier training and evaluation pipeline, Colab notebook, documentation, and Ahmed's handoff were added to the repository. Three tests and a synthetic-data smoke run passed. No real-data model has been trained yet.
+- The classifier training and evaluation pipeline, Colab notebook, documentation, and Ahmed's handoff were added to the repository. Three tests and a synthetic-data smoke run passed before the first real-data trial.
 - A teammate opened a Colab notebook, downloaded NIH's first image archive, and uploaded it to Colab. The upload measured 1,869,010,379 bytes, below the expected 2,008,470,987 bytes, and extraction failed with an EOFError. Ahmed later found a usable image folder on Drive, as recorded below.
 - The shared change history was added to GitHub and updates after commits are pushed to the main branch.
 
@@ -34,3 +34,8 @@ Add a short entry whenever you make meaningful progress, including work done in 
 ## 2026-11-28 · Team
 
 - Added a plain-language guide explaining the seven classifiers, how validation selects a margin, and how to run the 500-image pilot in Colab after masks are ready.
+
+## 2026-11-30 · Ahmed
+
+- Prepared [PILOT_RESULTS.md](PILOT_RESULTS.md) for the assignment using the completed Colab validation and held-out reports. No mask margin met the pre-set validation targets.
+- Added an optional training mode that gives more weight to rare positive labels using training counts. All three existing tests passed. A 60-image synthetic check verified all seven conditions, held-out evaluation, and rejection of attempts to mix weighted and unweighted settings in the same run folder. The weighted model has yet to be evaluated on real X-rays.
