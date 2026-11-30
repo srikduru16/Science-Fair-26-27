@@ -94,6 +94,45 @@ print((run_dir / "heldout.json").read_text())
 
 If no margin met the validation targets, the report evaluates the unmasked baseline and records that no margin was selected. Keep the test group held out during model selection.
 
+## See the scores for one X-ray
+
+With Drive mounted and the project installed, run this Colab cell. It updates the checkout, takes the first test X-ray in the saved split, and loads the unmasked checkpoint you already trained.
+
+```python
+import csv
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+repo = Path("/content/Science-Fair-26-27")
+if not (repo / "src" / "masking").is_dir():
+    raise FileNotFoundError("Run the repository setup cell above first.")
+subprocess.run(["git", "-C", str(repo), "pull", "--ff-only"], check=True)
+
+root = Path("/content/drive/MyDrive")
+pilot = root / "masking-pilot"
+manifest = pilot / "pilot.csv"
+with manifest.open() as file:
+    image = next(row["image"] for row in csv.DictReader(file) if row["split"] == "test")
+
+subprocess.run(
+    [
+        sys.executable, "-m", "masking", "predict",
+        "--images", str(root / "images_001"),
+        "--masks", str(root / "lung_masks_pilot500"),
+        "--manifest", str(manifest),
+        "--run", str(pilot / "run"),
+        "--image", image,
+    ],
+    cwd=repo,
+    env={**os.environ, "PYTHONPATH": str(repo / "src")},
+    check=True,
+)
+```
+
+`model_scores` shows one score from 0 to 1 for each disease. Higher scores mean the model ranked the finding as more likely. These are uncalibrated research scores. `reference_labels` shows the dataset's existing labels, where 1 means the finding was recorded and 0 means it was absent from the labels. Use the example to see what the model outputs. Use the held-out results to judge performance across cases.
+
 ## Optional training for rare labels
 
 For a follow-up, `--balance-labels` gives mistakes on rare positive labels more weight during training. For each label the positive weight is the square root of the training negatives divided by the training positives, with a minimum of 1. Every mask condition uses the same training-only weights, which are saved in `config.json`.

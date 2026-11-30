@@ -41,6 +41,46 @@ def classifier(device):
     return model.to(device)
 
 
+def load_classifier(checkpoint, device):
+    model = classifier(device)
+    model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
+    return model.eval()
+
+
+def read_run_config(run, manifest_hash):
+    config = json.loads((run / "config.json").read_text())
+    if config["manifest_sha256"] != manifest_hash:
+        raise ValueError("The manifest differs from the one used in the sweep.")
+    return config
+
+
+@torch.inference_mode()
+def predict(args):
+    manifest_hash = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
+    config = read_run_config(args.run, manifest_hash)
+    frame = read_manifest(args.manifest)
+    row = frame[frame.image == args.image]
+    if row.empty:
+        raise ValueError(f"Image {args.image} is absent from the saved split.")
+    images, masks = index_png(args.images), index_png(args.masks)
+    if args.image not in images or args.image not in masks:
+        raise ValueError(f"Missing X-ray or lung mask for {args.image}.")
+
+    margin = "unmasked" if args.margin == "unmasked" else int(args.margin)
+    image, labels = Xrays(row, images, masks, margin, config["size"])[0]
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = load_classifier(args.run / f"{margin}.pt", device)
+    inputs = torch.from_numpy(image).unsqueeze(0).to(device)
+    scores = model(inputs).sigmoid()[0].tolist()
+    print(json.dumps({
+        "image": args.image,
+        "split": row.iloc[0].split,
+        "margin": margin,
+        "model_scores": dict(zip(LABELS, scores)),
+        "reference_labels": dict(zip(LABELS, labels.astype(int).tolist())),
+    }, indent=2, allow_nan=False))
+
+
 def training_positive_weights(training_frame):
     counts = training_frame[list(LABELS)].sum()
     # Temper inverse-frequency weighting to limit the influence of very rare labels.
@@ -165,9 +205,7 @@ def run(args):
         else:
             write_json(config_path, config)
     else:
-        config = json.loads(config_path.read_text())
-        if config["manifest_sha256"] != manifest_hash:
-            raise ValueError("The manifest differs from the one used in the sweep.")
+        config = read_run_config(args.run, manifest_hash)
 
     def loader(split, margin):
         training = split == "train"
@@ -209,9 +247,7 @@ def run(args):
         results = {}
         evaluation_margins = ("unmasked",) if selected is None else ("unmasked", selected)
         for margin in evaluation_margins:
-            model = classifier(device)
-            state = torch.load(args.run / f"{margin}.pt", map_location=device, weights_only=True)
-            model.load_state_dict(state)
+            model = load_classifier(args.run / f"{margin}.pt", device)
             results[str(margin)] = score(model, loader("test", margin), device)
         write_json(report, {"selected_margin": selected, "conditions": compare(results)})
         print(f"Held-out report: {report}")

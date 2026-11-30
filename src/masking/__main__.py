@@ -1,4 +1,4 @@
-"""Commands for preparing, training, and evaluating the pilot."""
+"""Commands for preparing, training, evaluating, and inspecting the pilot."""
 
 import argparse
 from pathlib import Path
@@ -10,7 +10,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    for command in ("prepare", "sweep", "evaluate", "gradcam"):
+    for command in ("prepare", "sweep", "evaluate", "gradcam", "predict"):
         options = commands.add_parser(command)
         options.add_argument("--images", type=Path, required=True)
         options.add_argument("--masks", type=Path, required=True)
@@ -21,10 +21,12 @@ def main():
             options.add_argument("--seed", type=int, default=42)
         else:
             options.add_argument("--run", type=Path, default=Path("runs/pilot"))
-        if command == "gradcam":
+        if command in ("gradcam", "predict"):
             options.add_argument("--image", required=True)
+            options.add_argument("--margin", choices=tuple(map(str, MARGINS)),
+                                 required=command == "gradcam", default="unmasked")
+        if command == "gradcam":
             options.add_argument("--label", choices=LABELS, required=True)
-            options.add_argument("--margin", choices=tuple(map(str, MARGINS)), required=True)
             options.add_argument("--output", type=Path, required=True)
         if command == "sweep":
             options.add_argument("--epochs", type=int, default=5)
@@ -45,6 +47,10 @@ def main():
             from .visualize import render
 
             render(args)
+        elif args.command == "predict":
+            from .experiment import predict
+
+            predict(args)
         else:
             from .experiment import run
 

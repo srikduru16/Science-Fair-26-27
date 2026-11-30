@@ -30,6 +30,7 @@ Ahmed mounted Google Drive in Colab and confirmed that `/content/drive/MyDrive/i
 ## Submission and follow-up
 
 - Use [PILOT_RESULTS.md](PILOT_RESULTS.md) for the write-up. The run outputs are in Drive under `masking-pilot/run`, and the fixed seed-47 split is in `masking-pilot/pilot.csv`.
+- Use the [single-X-ray Colab demo](TRAINING_GUIDE.md#see-the-scores-for-one-x-ray) to view model scores and dataset labels from the saved checkpoint.
 - Record the segmentation package version and weights used for reproducibility.
 - A follow-up can try the optional rare-label weighting described in [TRAINING_GUIDE.md](TRAINING_GUIDE.md). The mode ran successfully on synthetic images. A real-data comparison needs a separate run and a fresh patient-level test group.
 
