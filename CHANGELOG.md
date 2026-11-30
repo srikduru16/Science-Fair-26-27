@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-11-30 · Mo · 6959f96 · Show model scores for a saved pilot X-ray
 - 2026-11-30 · Mo · 0537522 · Summarize the pilot and add rare-label training
 - 2026-11-29 · Mo · 2206c03 · Record Ahmed's fresh patient pool counts
 - 2026-11-29 · Mo · 9c32167 · Record Ahmed's full-cohort label counts
