@@ -41,3 +41,11 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Added an optional training mode that gives more weight to rare positive labels using training counts. All three existing tests passed. A 60-image synthetic check verified all seven conditions, held-out evaluation, and rejection of attempts to mix weighted and unweighted settings in the same run folder. The weighted model has yet to be evaluated on real X-rays.
 - Added a single-X-ray prediction command and Colab demo that reuse the saved pilot checkpoint and show its three scores alongside the dataset labels. The command matched direct checkpoint predictions for both masked and unmasked synthetic samples. The real-data demo will use Ahmed's existing Colab files.
 - Added a larger-cohort split planner that reserves fresh patients for validation and test and checks positive patient counts. Added a whole-image classification comparison that runs without lung masks and can fine-tune ImageNet weights with rare-label weighting. Verified split isolation, deterministic planning, both training recipes, and checkpoint reloads on synthetic data. The larger NIH comparison is pending in Colab.
+
+- Ahmed created the follow-up split with seed 42 and saved it as `masking-followup/split.csv`. All three groups met the five-positive-patient minimum for each label. The next step is to train and compare the two whole-image models on this fixed split.
+
+| Follow-up split | X-rays | Patients | Pneumonia-positive patients | Effusion-positive patients | Cardiomegaly-positive patients |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Train | 4,153 | 935 | 37 | 147 | 63 |
+| Validation | 436 | 200 | 6 | 18 | 15 |
+| Test | 410 | 200 | 5 | 12 | 15 |
