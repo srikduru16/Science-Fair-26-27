@@ -64,3 +64,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - Ahmed completed one fine-tuning epoch on all 4,153 training X-rays in Colab. On the same 436 validation X-rays, mean average precision fell from 0.1915 (starting checkpoint) to 0.1303 (fine-tuned checkpoint). Selection kept epoch 0, the original frozen-feature model.
 - Ahmed evaluated the selected whole-image checkpoint on the 410 held-out X-rays and reported ROC-AUC of 0.7802 for Pneumonia, 0.8130 for Effusion, and 0.8257 for Cardiomegaly. Average precision was 0.1542, 0.2646, and 0.3259, respectively, for a mean of 0.2482. The test set contained only five Pneumonia-positive patients. The follow-up measured disease ranking for whole images with zero synthetic-stripe pairs. The results are in [PILOT_RESULTS.md](PILOT_RESULTS.md#4999-image-follow-up).
+
+## 2026-12-01 · Ahmed
+
+- Prepared a one-page science-fair handout and two poster charts using the reported validation and held-out results. The figures show the three masking targets and the whole-image model's held-out ROC-AUC. The files are linked from [PILOT_RESULTS.md](PILOT_RESULTS.md).
