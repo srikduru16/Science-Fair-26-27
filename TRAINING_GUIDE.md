@@ -403,6 +403,24 @@ The frozen feature layers process the training and validation X-rays once at 224
 
 Read `Unadapted CheXpert mean validation AP` and `Selected CheXpert epoch`. Epoch 0 represents the original CheXpert weights. Report exploratory gains on validation and use a fresh patient group to confirm any new model.
 
+### Teach the scoring layer to distinguish findings
+
+An X-ray can have several findings. The training gives each finding its own score. For each target, the extra ranking term compares X-rays labeled with that target against X-rays labeled with at least one of the other two findings and without the target label. The rest of the training cases still contribute to the ordinary classification loss.
+
+The run caches the selected model's image features. It fits scoring layers with four contrast weights, including zero, and chooses the weight by average precision in three patient-disjoint folds within training. It then refits on all training images and compares one candidate with the original on validation. The report includes overall AP and a separate ROC-AUC for distinguishing target cases from other-finding cases. The latter uses only X-rays with at least one of the three labels.
+
+```python
+%cd /content/Science-Fair-26-27
+!git pull --ff-only && PYTHONPATH=src python -u -m masking sweep \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split.csv \
+  --run /content/drive/MyDrive/masking-followup/contrast-head \
+  --contrast-head-from /content/drive/MyDrive/masking-followup/imagenet-fast \
+  --baseline-only --size 160 --batch-size 32 --epochs 60 --learning-rate 0.003
+```
+
+Look for `Mean validation AP`, the three `against other findings` lines, and `Selected`. The code saves the original head if the candidate fails to improve mean validation AP. The original test report stays with the original model. The other-finding comparison uses recorded dataset labels, and an unlisted label can still occur in the image.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.

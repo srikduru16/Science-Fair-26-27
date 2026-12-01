@@ -481,7 +481,7 @@ def run(args):
             if args.regularize_head_from is None:
                 raise ValueError("Use --region-aware with --regularize-head-from.")
             config["region_aware"] = True
-        source_run = args.fine_tune_from or args.regularize_head_from
+        source_run = args.fine_tune_from or args.regularize_head_from or args.contrast_head_from
         if source_run is not None:
             if (not config.get("classification_only") or args.train_head_only
                     or source_run.resolve() == args.run.resolve()):
@@ -492,6 +492,8 @@ def run(args):
                 raise ValueError("Use a completed ImageNet head-only run and its original --size.")
             source_checkpoint = source_run / "unmasked.pt"
             method = "regularized_head" if args.regularize_head_from is not None else "fine_tune"
+            if args.contrast_head_from is not None:
+                method = "contrast_head"
             with source_checkpoint.open("rb") as checkpoint_file:
                 config[f"{method}_checkpoint_sha256"] = hashlib.file_digest(checkpoint_file, "sha256").hexdigest()
             config["initialization"] = source_config["initialization"]
@@ -535,7 +537,9 @@ def run(args):
                 continue
             print(f"Margin {margin}", flush=True)
             torch.manual_seed(config["seed"])
-            training_loader = loader("train", margin, shuffle=args.regularize_head_from is None)
+            training_loader = loader(
+                "train", margin, shuffle=args.regularize_head_from is None and args.contrast_head_from is None,
+            )
             validation_loader = loader("validation", margin)
             if source_checkpoint is not None:
                 model = load_classifier(source_checkpoint, device, source_config)
@@ -543,6 +547,10 @@ def run(args):
                     if args.region_aware:
                         model = RegionAwareDenseNet(model).to(device)
                     result = fit_regularized_head(model, training_loader, validation_loader, config, device)
+                elif args.contrast_head_from is not None:
+                    from .contrast import fit_contrast_head
+
+                    result = fit_contrast_head(model, training_loader, validation_loader, config, device)
                 else:
                     result = tune_last_block(model, training_loader, validation_loader,
                                              config, device, positive_weights)

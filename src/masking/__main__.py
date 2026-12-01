@@ -58,6 +58,8 @@ def main():
                                 help="Initialize the whole-image model from a completed head-only run and tune its last block.")
             source.add_argument("--regularize-head-from", type=Path,
                                 help="Fit a regularized scoring layer on the features from a completed head-only run.")
+            source.add_argument("--contrast-head-from", type=Path,
+                                help="Test training a scoring layer against negatives with another finding.")
             options.add_argument("--region-aware", action="store_true",
                                  help="With --regularize-head-from, also use where features appear in the X-ray.")
             options.add_argument(
