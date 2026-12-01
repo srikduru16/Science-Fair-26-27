@@ -304,6 +304,22 @@ In the same Colab notebook with Drive and the project checkout available, run:
 
 Read the starting and regularized validation AP printed by the cell. The output folder saves whichever checkpoint performed better on validation. The original held-out results belong to the original checkpoint. A new independent test group would be needed to confirm any validation improvement.
 
+### Try a region-aware scoring layer
+
+The starting model averages the features across the whole image. This experiment pools the same features in a 2 × 2 grid, so the new scoring layer can use information about where a pattern appeared. The validation candidate averages the original and regional logits equally. The blend is fixed before validation.
+
+```python
+%cd /content/Science-Fair-26-27
+!git pull --ff-only && PYTHONPATH=src python -u -m masking sweep \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split.csv \
+  --run /content/drive/MyDrive/masking-followup/imagenet-regional \
+  --regularize-head-from /content/drive/MyDrive/masking-followup/imagenet-fast \
+  --region-aware --baseline-only --size 160 --batch-size 32
+```
+
+Compare the starting AP and candidate AP printed by the cell. The whole-image scoring layer is kept if the regional blend ties or scores lower. This experiment uses the same validation set as earlier comparisons. A fresh patient group would be needed to independently test a new winner.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.

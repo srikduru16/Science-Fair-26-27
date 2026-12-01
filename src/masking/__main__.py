@@ -51,6 +51,8 @@ def main():
                                 help="Initialize the whole-image model from a completed head-only run and tune its last block.")
             source.add_argument("--regularize-head-from", type=Path,
                                 help="Fit a regularized scoring layer on the features from a completed head-only run.")
+            options.add_argument("--region-aware", action="store_true",
+                                 help="With --regularize-head-from, also use where features appear in the X-ray.")
             options.add_argument(
                 "--balance-labels", action="store_true",
                 help="Give rare positive labels more weight using training counts only.",

@@ -7,13 +7,13 @@ import numpy as np
 import torch
 
 from .data import LABELS, Xrays
-from .experiment import index_run_inputs, load_classifier, read_manifest, read_run_config
+from .experiment import index_run_inputs, load_classifier, logits_from_features, read_manifest, read_run_config
 
 
 def explain(model, image, label, device):
     pixels = torch.from_numpy(image).unsqueeze(0).to(device)
     features = model.features(pixels)
-    logits = model.classifier(features.relu().mean(dim=(2, 3)))
+    logits = logits_from_features(model, features)
     gradient, = torch.autograd.grad(logits[0, LABELS.index(label)], features)
     weights = gradient.mean(dim=(2, 3), keepdim=True)
     heat = (features * weights).sum(dim=1, keepdim=True).relu()

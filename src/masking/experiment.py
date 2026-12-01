@@ -14,6 +14,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from torch import nn
+from torch.nn import functional as F
 from torch.utils.data import DataLoader, TensorDataset
 from torchvision.models import DenseNet121_Weights, densenet121
 
@@ -45,6 +46,31 @@ class ImageNetGrayscaleConv(nn.Conv2d):
         return super().forward((image - 0.449) / 0.226)
 
 
+def region_features(activations):
+    return F.adaptive_avg_pool2d(activations, (2, 2)).flatten(1)
+
+
+class RegionAwareDenseNet(nn.Module):
+    def __init__(self, model):
+        super().__init__()
+        self.features = model.features
+        self.classifier = model.classifier
+        self.region_classifier = nn.Linear(4 * model.classifier.in_features, len(LABELS))
+        self.register_buffer("region_mix", torch.tensor(0.0))
+
+    def forward(self, images):
+        return logits_from_features(self, self.features(images))
+
+
+def logits_from_features(model, features):
+    activations = features.relu()
+    logits = model.classifier(activations.mean(dim=(2, 3)))
+    if isinstance(model, RegionAwareDenseNet):
+        regional_logits = model.region_classifier(region_features(activations))
+        logits = torch.lerp(logits, regional_logits, model.region_mix)
+    return logits
+
+
 def classifier(device, *, imagenet_input=False, weights=None):
     if weights is None:
         model = densenet121(weights=None, num_classes=len(LABELS))
@@ -63,6 +89,8 @@ def classifier(device, *, imagenet_input=False, weights=None):
 
 def load_classifier(checkpoint, device, config):
     model = classifier(device, imagenet_input=config.get("initialization") == "imagenet_v1")
+    if config.get("region_aware"):
+        model = RegionAwareDenseNet(model).to(device)
     model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
     return model.eval()
 
@@ -141,15 +169,16 @@ def train(model, loader, epochs, learning_rate, device, positive_weights=None):
 
 
 @torch.no_grad()
-def extract_training_features(model, loader, device):
+def extract_training_features(model, loader, device, *, regional=False):
     model.features.eval()
     features, targets = [], []
     processed = 0
     total = len(loader.dataset)
     print(f"Extracting ImageNet features from {total:,} training X-rays.", flush=True)
     for step, (images, labels) in enumerate(loader, start=1):
-        activations = model.features(images.to(device))
-        features.append(activations.relu_().mean(dim=(2, 3)).cpu())
+        activations = model.features(images.to(device)).relu_()
+        pooled = region_features(activations) if regional else activations.mean(dim=(2, 3))
+        features.append(pooled.cpu())
         targets.append(labels)
         processed += len(labels)
         if step == 1 or step % 10 == 0 or processed == total:
@@ -204,12 +233,14 @@ def grouped_folds(features, labels, patients, seed):
 
 
 def fit_regularized_head(model, training, validation, config, device):
-    features, targets = extract_training_features(model, training, device).tensors
+    regional = config.get("region_aware", False)
+    features, targets = extract_training_features(model, training, device, regional=regional).tensors
     features, targets = features.numpy(), targets.numpy()
     patients = training.dataset.frame.patient.to_numpy()
     starting_report = score(model, validation, device)
     starting_ap = mean_average_precision(starting_report)
-    starting_weights = {key: value.detach().clone() for key, value in model.classifier.state_dict().items()}
+    head = model.region_classifier if regional else model.classifier
+    starting_weights = {key: value.detach().clone() for key, value in head.state_dict().items()}
     strengths = {}
     print(f"Starting checkpoint mean validation AP: {starting_ap:.4f}", flush=True)
 
@@ -240,15 +271,20 @@ def fit_regularized_head(model, training, validation, config, device):
         weights = regression.coef_[0] / scaler.scale_
         bias = regression.intercept_[0] - weights @ scaler.mean_
         with torch.no_grad():
-            model.classifier.weight[index].copy_(torch.as_tensor(weights, device=device))
-            model.classifier.bias[index].fill_(bias)
+            head.weight[index].copy_(torch.as_tensor(weights, device=device))
+            head.bias[index].fill_(bias)
         print(f"{label}: training-fold regularization selected C={selected:g}.", flush=True)
 
+    if regional:
+        # Fix the blend before validation so the original features retain a voice.
+        model.region_mix.fill_(0.5)
     candidate = score(model, validation, device)
     candidate_ap = mean_average_precision(candidate)
     improved = candidate_ap > starting_ap
     if not improved:
-        model.classifier.load_state_dict(starting_weights)
+        if regional:
+            model.region_mix.zero_()
+        head.load_state_dict(starting_weights)
     print(f"Regularized head mean validation AP: {candidate_ap:.4f}.", flush=True)
     print(f"Selected {'regularized head' if improved else 'starting checkpoint'}.", flush=True)
     return {
@@ -369,6 +405,10 @@ def run(args):
                 config["classification_only"] = True
         if args.train_head_only:
             config["train_head_only"] = True
+        if args.region_aware:
+            if args.regularize_head_from is None:
+                raise ValueError("Use --region-aware with --regularize-head-from.")
+            config["region_aware"] = True
         source_run = args.fine_tune_from or args.regularize_head_from
         if source_run is not None:
             if (not config.get("classification_only") or args.train_head_only
@@ -426,8 +466,10 @@ def run(args):
             training_loader = loader("train", margin, shuffle=args.regularize_head_from is None)
             validation_loader = loader("validation", margin)
             if source_checkpoint is not None:
-                model = load_classifier(source_checkpoint, device, config)
+                model = load_classifier(source_checkpoint, device, source_config)
                 if args.regularize_head_from is not None:
+                    if args.region_aware:
+                        model = RegionAwareDenseNet(model).to(device)
                     result = fit_regularized_head(model, training_loader, validation_loader, config, device)
                 else:
                     result = tune_last_block(model, training_loader, validation_loader,
