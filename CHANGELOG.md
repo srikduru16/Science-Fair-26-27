@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-01 · Mo · 4f53749 · Add a judges' Colab demo for the selected model
 - 2026-12-01 · Mo · 2efabc5 · Prepare science-fair handout and results charts
 - 2026-12-01 · Mo · 70790a1 · Record Ahmed's held-out follow-up results for the science fair
 - 2026-12-01 · Mo · 820f73a · Record Ahmed's same-split fine-tuning comparison
