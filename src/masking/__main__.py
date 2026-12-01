@@ -67,6 +67,11 @@ def main():
                 help="Give rare positive labels more weight using training counts only.",
             )
 
+    audit = commands.add_parser("box-audit", help="Measure annotated box coverage at each mask margin.")
+    audit.add_argument("--images", type=Path, required=True)
+    audit.add_argument("--boxes", type=Path, required=True)
+    audit.add_argument("--output", type=Path, required=True)
+
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -88,6 +93,10 @@ def main():
             from .comparison import compare_validation
 
             compare_validation(args)
+        elif args.command == "box-audit":
+            from .box_audit import run_box_audit
+
+            run_box_audit(args)
         else:
             from .experiment import run
 

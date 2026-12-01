@@ -462,6 +462,23 @@ The shortcut test adds a striped mark in the background and compares predictions
 
 The held-out test provides a final check after selection. Small label counts, noisy labels, and mask errors can make a pilot uncertain. A 500-image run is mainly for checking feasibility. If the run works, inspect label counts and limitations before expanding to 5,000 images, repeating runs, and investigating additional real-world artifacts.
 
+## Check how much of an annotated box each mask keeps
+
+This small audit uses NIH's `BBox_List_2017.csv`. It matches annotated X-rays by filename, generates ChestX-Det PSPNet masks in a separate audit folder, and applies the original pilot's 224 × 224 mask margins. For each box, it measures how much of the in-frame box area stays inside the visible part of the image. It averages multiple boxes for the same finding within an X-ray first, then averages across those X-rays.
+
+With Drive mounted and the project setup complete, run:
+
+```python
+%cd /content/Science-Fair-26-27
+%pip install -q torchxrayvision==1.5.7
+!git pull --ff-only && PYTHONPATH=src python -u -m masking box-audit \
+  --images /content/drive/MyDrive/images_001 \
+  --boxes /content/drive/MyDrive/BBox_List_2017.csv \
+  --output /content/drive/MyDrive/masking-box-audit
+```
+
+`coverage-summary.csv` reports the image count and mean box coverage for each finding and margin. Check that `unmasked` gives 100% and coverage is nondecreasing as the margin grows. The boxes are approximate finding locations. Their coverage measures what area remains visible. Effects on model performance require the classification experiment. Keep the per-image CSV and images in the project Drive.
+
 ## Share progress
 
 Add the date, completed steps, results or errors, and next action to [PROGRESS.md](PROGRESS.md). Commit and push that update so the rest of the team can see it. Do not put images, patient details, or credentials in GitHub.
