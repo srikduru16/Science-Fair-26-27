@@ -70,6 +70,23 @@ On the same validation split, the original scoring-layer model reached **0.1915 
 
 The three findings averaged **0.248 average precision** on the held-out group. The scores describe how the model ranked cases. The small positive counts, especially five Pneumonia-positive patients, limit how precisely we can estimate performance. The follow-up tested whole-image disease ranking. It used a different patient split from the original pilot, so the two sets of test scores are descriptive. The mask and stripe conclusions come from the 500-image experiment.
 
+### Exploratory training comparisons
+
+The table compares training changes on the same 436 validation X-rays. The values for each candidate exclude the original checkpoint, which the code kept whenever it scored higher. The repeated comparisons use the same validation split.
+
+| Model or training change | Mean validation AP |
+| --- | ---: |
+| Original 160 × 160 ImageNet features with a trained scoring layer | **0.1915** |
+| One epoch of last-block fine-tuning at learning rate 0.0001 | 0.1303 |
+| Three epochs of last-block fine-tuning at learning rate 0.00001, best epoch | 0.1889 |
+| Regularized scoring layer on whole-image features | 0.1652 |
+| Original model blended with region-aware scores | 0.1900 |
+| 320 × 320 inputs | 0.1150 |
+| CheXpert features with the original CheXpert scoring layer | 0.1290 |
+| CheXpert features with a scoring layer adapted on NIH X-rays, best evaluated epoch | 0.1225 |
+
+The original model remained the best observed candidate on this validation sample. A larger independent group of positive patients would give a more reliable test of future training changes.
+
 ### Exploratory resolution comparison
 
 With the same training settings and patient split, the 160 × 160 input scored **0.1915** mean validation average precision and the 320 × 320 input scored **0.1150**. The higher-resolution score was **0.0765 lower**, with a paired patient bootstrap 95% interval of **[−0.2238, +0.0086]** for the change. The observed result favored 160 × 160, and the interval includes zero. We kept the 160 × 160 model and its original held-out results.
