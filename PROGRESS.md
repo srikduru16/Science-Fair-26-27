@@ -74,6 +74,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Ahmed completed the regularized global-feature run in Colab. The training folds selected C=0.001 for all three findings. The regularized layer reached 0.1652 mean validation AP compared with 0.1915 for the starting checkpoint, so the original was kept.
 - Added a region-aware candidate that pools features from a 2 × 2 grid and blends its prediction with the original model's prediction. The comparison keeps the original when the blend fails to improve mean validation AP.
 - Ahmed completed the regional run in Colab. It reached 0.1900 mean validation AP compared with 0.1915 for the starting checkpoint, which remained selected.
-- Added a reproducible resolution comparison for 160 × 160 and 320 × 320 inputs. The report compares the same validation patients and computes paired patient-level uncertainty intervals for changes in average precision. The comparison on NIH images is pending.
+- Added a reproducible resolution comparison for 160 × 160 and 320 × 320 inputs. The report compares the same validation patients and computes paired patient-level uncertainty intervals for changes in average precision.
 
-- Ahmed reported that the resolution cell ended with no visible output. Updated the Colab instructions to stream command output, show errors, and print mean AP from the saved comparison file. The NIH comparison results are still unconfirmed.
+- Ahmed reported that the resolution cell ended with no visible output. Updated the Colab instructions to stream command output, show errors, and print mean AP from the saved comparison file.
+- Ahmed recovered the resolution comparison. Mean validation AP was 0.1915 at 160 × 160 and 0.1150 at 320 × 320. The difference was −0.0765, with a paired patient bootstrap 95% interval of [−0.2238, +0.0086]. The 160-pixel model remains selected, with the original held-out report.

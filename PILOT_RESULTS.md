@@ -70,4 +70,8 @@ On the same validation split, the original scoring-layer model reached **0.1915 
 
 The three findings averaged **0.248 average precision** on the held-out group. The scores describe how the model ranked cases. The small positive counts, especially five Pneumonia-positive patients, limit how precisely we can estimate performance. The follow-up tested whole-image disease ranking. It used a different patient split from the original pilot, so the two sets of test scores are descriptive. The mask and stripe conclusions come from the 500-image experiment.
 
+### Exploratory resolution comparison
+
+With the same training settings and patient split, the 160 × 160 input scored **0.1915** mean validation average precision and the 320 × 320 input scored **0.1150**. The higher-resolution score was **0.0765 lower**, with a paired patient bootstrap 95% interval of **[−0.2238, +0.0086]** for the change. The observed result favored 160 × 160, and the interval includes zero. We kept the 160 × 160 model and its original held-out results.
+
 Numerical results come from Ahmed's Colab validation and held-out reports. [Project design](PROJECT.md) and [team progress](PROGRESS.md)
