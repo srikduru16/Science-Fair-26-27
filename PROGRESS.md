@@ -78,3 +78,4 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - Ahmed reported that the resolution cell ended with no visible output. Updated the Colab instructions to stream command output, show errors, and print mean AP from the saved comparison file.
 - Ahmed recovered the resolution comparison. Mean validation AP was 0.1915 at 160 × 160 and 0.1150 at 320 × 320. The difference was −0.0765, with a paired patient bootstrap 95% interval of [−0.2238, +0.0086]. The 160-pixel model remains selected, with the original held-out report.
+- Added an experiment using TorchXRayVision's CheXpert-only checkpoint, which provides chest X-ray features and starting weights for all three findings. The run compares the unadapted head with heads adapted on the NIH training split. Its real-data validation result is pending.

@@ -44,12 +44,15 @@ def main():
             options.add_argument("--size", type=int, default=224)
             options.add_argument("--learning-rate", type=float, default=0.0003)
             options.add_argument("--seed", type=int, default=42)
-            options.add_argument("--imagenet", action="store_true",
-                                 help="Initialize DenseNet with ImageNet weights, then fine-tune on X-rays.")
+            initialization = options.add_mutually_exclusive_group()
+            initialization.add_argument("--imagenet", action="store_true",
+                                        help="Initialize DenseNet with ImageNet weights.")
+            initialization.add_argument("--chexpert", action="store_true",
+                                        help="Initialize from TorchXRayVision's CheXpert-only checkpoint.")
             options.add_argument("--baseline-only", action="store_true",
                                  help="Train and validate only the whole-image model.")
             options.add_argument("--train-head-only", action="store_true",
-                                 help="Reuse frozen ImageNet features and train only the disease scoring layer.")
+                                 help="Reuse frozen pretrained features and train only the disease scoring layer.")
             source = options.add_mutually_exclusive_group()
             source.add_argument("--fine-tune-from", type=Path,
                                 help="Initialize the whole-image model from a completed head-only run and tune its last block.")

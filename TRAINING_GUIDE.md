@@ -384,6 +384,25 @@ print(f"Change: {mean['change']:+.4f}, 95% interval [{low:+.4f}, {high:+.4f}]")
 
 The report gives average precision for each finding, the change at 320 × 320, and a 95% interval estimated by resampling the same patients for both models. If the interval spans zero, the observed change is compatible with improvement or decline on this sample. The comparison is exploratory because validation has already guided model development. Keep the completed held-out report with the model that produced it.
 
+### Start from a chest X-ray checkpoint
+
+This run starts with TorchXRayVision's CheXpert-only DenseNet-121 checkpoint. The upstream project documents CheXpert and NIH ChestX-ray14 as separate training sources. This run uses the CheXpert checkpoint. [TorchXRayVision model documentation](https://github.com/mlmed/torchxrayvision)
+
+The frozen feature layers process the training and validation X-rays once at 224 × 224. The scoring layer starts with the checkpoint's Pneumonia, Effusion, and Cardiomegaly weights and adapts to the NIH training split. The command tests the starting head and every fifth training epoch on the existing validation split. It saves the checkpoint with the highest mean validation average precision.
+
+```python
+%cd /content/Science-Fair-26-27
+%pip install -q torchxrayvision==1.5.7
+!git pull --ff-only && PYTHONPATH=src python -u -m masking sweep \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split.csv \
+  --run /content/drive/MyDrive/masking-followup/chexpert-transfer \
+  --baseline-only --chexpert --train-head-only --balance-labels \
+  --size 224 --batch-size 32 --epochs 20 --learning-rate 0.0001 --seed 42
+```
+
+Read `Unadapted CheXpert mean validation AP` and `Selected CheXpert epoch`. Epoch 0 represents the original CheXpert weights. Report exploratory gains on validation and use a fresh patient group to confirm any new model.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.

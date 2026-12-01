@@ -46,6 +46,11 @@ class ImageNetGrayscaleConv(nn.Conv2d):
         return super().forward((image - 0.449) / 0.226)
 
 
+class CheXpertGrayscaleConv(nn.Conv2d):
+    def forward(self, image):
+        return super().forward((2 * image - 1) * 1024)
+
+
 def region_features(activations):
     return F.adaptive_avg_pool2d(activations, (2, 2)).flatten(1)
 
@@ -71,14 +76,18 @@ def logits_from_features(model, features):
     return logits
 
 
-def classifier(device, *, imagenet_input=False, weights=None):
+def classifier(device, *, imagenet_input=False, chexpert_input=False, weights=None):
     if weights is None:
         model = densenet121(weights=None, num_classes=len(LABELS))
     else:
         model = densenet121(weights=weights)
         model.classifier = nn.Linear(model.classifier.in_features, len(LABELS))
         nn.init.zeros_(model.classifier.bias)
-    convolution = ImageNetGrayscaleConv if imagenet_input else nn.Conv2d
+    convolution = nn.Conv2d
+    if imagenet_input:
+        convolution = ImageNetGrayscaleConv
+    elif chexpert_input:
+        convolution = CheXpertGrayscaleConv
     first_layer = convolution(1, 64, kernel_size=7, stride=2, padding=3, bias=False)
     if weights is not None:
         with torch.no_grad():
@@ -87,8 +96,29 @@ def classifier(device, *, imagenet_input=False, weights=None):
     return model.to(device)
 
 
+def chexpert_classifier(device, cache_dir):
+    try:
+        import torchxrayvision as xrv
+    except ImportError as error:
+        raise ValueError("Install torchxrayvision==1.5.7 before using --chexpert.") from error
+
+    print("Loading the official TorchXRayVision CheXpert checkpoint.", flush=True)
+    source = xrv.models.DenseNet(weights="densenet121-res224-chex", cache_dir=str(cache_dir))
+    indices = [source.pathologies.index(label) for label in LABELS]
+    model = classifier(device, chexpert_input=True)
+    model.features.load_state_dict(source.features.state_dict())
+    with torch.no_grad():
+        model.classifier.weight.copy_(source.classifier.weight[indices])
+        model.classifier.bias.copy_(source.classifier.bias[indices])
+    return model
+
+
 def load_classifier(checkpoint, device, config):
-    model = classifier(device, imagenet_input=config.get("initialization") == "imagenet_v1")
+    model = classifier(
+        device,
+        imagenet_input=config.get("initialization") == "imagenet_v1",
+        chexpert_input=config.get("initialization") == "chexpert_xrv_v1",
+    )
     if config.get("region_aware"):
         model = RegionAwareDenseNet(model).to(device)
     model.load_state_dict(torch.load(checkpoint, map_location=device, weights_only=True))
@@ -169,12 +199,12 @@ def train(model, loader, epochs, learning_rate, device, positive_weights=None):
 
 
 @torch.no_grad()
-def extract_training_features(model, loader, device, *, regional=False):
+def extract_training_features(model, loader, device, *, regional=False, split="training"):
     model.features.eval()
     features, targets = [], []
     processed = 0
     total = len(loader.dataset)
-    print(f"Extracting ImageNet features from {total:,} training X-rays.", flush=True)
+    print(f"Extracting frozen features from {total:,} {split} X-rays.", flush=True)
     for step, (images, labels) in enumerate(loader, start=1):
         activations = model.features(images.to(device)).relu_()
         pooled = region_features(activations) if regional else activations.mean(dim=(2, 3))
@@ -190,7 +220,7 @@ def extract_training_features(model, loader, device, *, regional=False):
 def score(model, loader, device):
     model.eval()
     scores, targets, shifts = [], [], []
-    paired = loader.dataset.paired
+    paired = getattr(loader.dataset, "paired", False)
     for batch in loader:
         if paired:
             clean, marked, labels, eligible = batch
@@ -221,6 +251,43 @@ def score(model, loader, device):
 def mean_average_precision(report):
     precision = report["average_precision"]
     return sum(precision.values()) / len(precision)
+
+
+def adapt_chexpert_head(model, training, validation, config, device, positive_weights):
+    train_features = extract_training_features(model, training, device)
+    validation_features = extract_training_features(model, validation, device, split="validation")
+    training = DataLoader(train_features, batch_size=config["batch_size"], shuffle=True,
+                          generator=training.generator)
+    validation = DataLoader(validation_features, batch_size=config["batch_size"])
+    head = model.classifier
+    optimizer = torch.optim.AdamW(head.parameters(), lr=config["learning_rate"])
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=positive_weights)
+    best_report = score(head, validation, device)
+    baseline_ap = mean_average_precision(best_report)
+    best_epoch, best_ap = 0, baseline_ap
+    best_state = {name: value.detach().clone() for name, value in head.state_dict().items()}
+    print(f"Unadapted CheXpert mean validation AP: {baseline_ap:.4f}", flush=True)
+    history = {"0": baseline_ap}
+    for epoch in range(1, config["epochs"] + 1):
+        head.train()
+        loss = train_epoch(head, training, optimizer, loss_fn, device)
+        print(f"  epoch {epoch}/{config['epochs']}  loss {loss:.4f}", flush=True)
+        if epoch % 5 == 0 or epoch == config["epochs"]:
+            report = score(head, validation, device)
+            ap = mean_average_precision(report)
+            history[str(epoch)] = ap
+            print(f"  epoch {epoch} mean validation AP: {ap:.4f}", flush=True)
+            if ap > best_ap:
+                best_epoch, best_ap, best_report = epoch, ap, report
+                best_state = {name: value.detach().clone() for name, value in head.state_dict().items()}
+    head.load_state_dict(best_state)
+    print(f"Selected CheXpert epoch {best_epoch}, mean validation AP {best_ap:.4f}.", flush=True)
+    return {
+        **best_report,
+        "starting_mean_average_precision": baseline_ap,
+        "evaluated_epoch_mean_average_precision": history,
+        "selected_epoch": best_epoch,
+    }
 
 
 def grouped_folds(features, labels, patients, seed):
@@ -390,8 +457,11 @@ def run(args):
     if args.command == "sweep":
         if args.epochs < 1 or args.batch_size < 2 or args.size < 64 or args.learning_rate <= 0:
             raise ValueError("Use epochs >= 1, batch size >= 2, size >= 64, and a positive learning rate.")
-        if args.train_head_only and (not args.baseline_only or not args.imagenet or args.masks is not None):
-            raise ValueError("Use --train-head-only with --baseline-only and --imagenet, without --masks.")
+        if args.train_head_only and (not args.baseline_only or not (args.imagenet or args.chexpert)
+                                     or args.masks is not None):
+            raise ValueError("Use --train-head-only with --baseline-only and a pretrained model, without --masks.")
+        if args.chexpert and (not args.train_head_only or args.size != 224):
+            raise ValueError("Use --chexpert with --train-head-only and --size 224.")
         config = {
             "manifest_sha256": manifest_hash, "epochs": args.epochs, "batch_size": args.batch_size,
             "size": args.size, "learning_rate": args.learning_rate, "seed": args.seed,
@@ -399,6 +469,8 @@ def run(args):
         }
         if args.imagenet:
             config["initialization"] = "imagenet_v1"
+        if args.chexpert:
+            config["initialization"] = "chexpert_xrv_v1"
         if args.baseline_only:
             config["baseline_only"] = True
             if args.masks is None:
@@ -473,6 +545,10 @@ def run(args):
                     result = fit_regularized_head(model, training_loader, validation_loader, config, device)
                 else:
                     result = tune_last_block(model, training_loader, validation_loader,
+                                             config, device, positive_weights)
+            elif args.chexpert:
+                model = chexpert_classifier(device, args.run.parent / ".torchxrayvision")
+                result = adapt_chexpert_head(model, training_loader, validation_loader,
                                              config, device, positive_weights)
             else:
                 model = classifier(
