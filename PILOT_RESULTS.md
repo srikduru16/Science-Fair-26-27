@@ -2,6 +2,8 @@
 
 [One-page results handout](presentation/science-fair-results.pdf) · [Masking pilot chart](presentation/mask-validation.png) · [Held-out ROC-AUC chart](presentation/heldout-roc-auc.png)
 
+[Judges' Colab demo](notebooks/judges_demo.ipynb) shows three held-out examples from the saved model.
+
 ## 500-image science-fair results
 
 **Research question.** How much space can we add around a lung mask so an X-ray classifier retains disease information while staying insensitive to a synthetic background stripe?

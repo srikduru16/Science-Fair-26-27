@@ -10,7 +10,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    for command in ("prepare", "sweep", "evaluate", "gradcam", "predict"):
+    for command in ("prepare", "sweep", "evaluate", "gradcam", "predict", "demo"):
         options = commands.add_parser(command)
         options.add_argument("--images", type=Path, required=True)
         options.add_argument("--masks", type=Path,
@@ -32,6 +32,7 @@ def main():
                                  required=command == "gradcam", default="unmasked")
         if command == "gradcam":
             options.add_argument("--label", choices=LABELS, required=True)
+        if command in ("gradcam", "demo"):
             options.add_argument("--output", type=Path, required=True)
         if command == "sweep":
             options.add_argument("--epochs", type=int, default=5)
@@ -65,6 +66,10 @@ def main():
             from .experiment import predict
 
             predict(args)
+        elif args.command == "demo":
+            from .visualize import render_demo
+
+            render_demo(args)
         else:
             from .experiment import run
 

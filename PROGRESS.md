@@ -68,3 +68,4 @@ Add a short entry whenever you make meaningful progress, including work done in 
 ## 2026-12-01 · Ahmed
 
 - Prepared a one-page science-fair handout and two poster charts using the reported validation and held-out results. The figures show the three masking targets and the whole-image model's held-out ROC-AUC. The files are linked from [PILOT_RESULTS.md](PILOT_RESULTS.md).
+- Added a judges' Colab notebook that shows three held-out examples from the chosen checkpoint. It picks each example by dataset label and filename order before seeing model scores. The renderer generated all three cards on synthetic data, and all five tests passed. Rendering the NIH examples requires Ahmed's Drive files.
