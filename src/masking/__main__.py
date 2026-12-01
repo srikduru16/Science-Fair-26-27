@@ -46,8 +46,11 @@ def main():
                                  help="Train and validate only the whole-image model.")
             options.add_argument("--train-head-only", action="store_true",
                                  help="Reuse frozen ImageNet features and train only the disease scoring layer.")
-            options.add_argument("--fine-tune-from", type=Path,
-                                 help="Initialize the whole-image model from a completed head-only run and tune its last block.")
+            source = options.add_mutually_exclusive_group()
+            source.add_argument("--fine-tune-from", type=Path,
+                                help="Initialize the whole-image model from a completed head-only run and tune its last block.")
+            source.add_argument("--regularize-head-from", type=Path,
+                                help="Fit a regularized scoring layer on the features from a completed head-only run.")
             options.add_argument(
                 "--balance-labels", action="store_true",
                 help="Give rare positive labels more weight using training counts only.",

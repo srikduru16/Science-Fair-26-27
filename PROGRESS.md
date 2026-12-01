@@ -69,3 +69,5 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - Prepared a one-page science-fair handout and two poster charts using the reported validation and held-out results. The figures show the three masking targets and the whole-image model's held-out ROC-AUC. The files are linked from [PILOT_RESULTS.md](PILOT_RESULTS.md).
 - Added a judges' Colab notebook that shows three held-out examples from the chosen checkpoint. It picks each example by dataset label and filename order before seeing model scores. The renderer generated all three cards on synthetic data, and all five tests passed. Rendering the NIH examples requires Ahmed's Drive files.
+- Ahmed ran three fine-tuning epochs at learning rate 0.00001 on a Colab T4. Validation mean average precision was 0.1872, 0.1889, and 0.1756. The original checkpoint scored 0.1915 on those same validation X-rays and was retained.
+- Added a regularized scoring-layer experiment on the fixed image features. It selects the penalty in three patient-disjoint training folds and compares with the starting checkpoint using validation only. The original held-out report still describes the original model.

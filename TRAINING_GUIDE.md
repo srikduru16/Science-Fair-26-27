@@ -286,6 +286,24 @@ print("Selected model's average precision:", scores["average_precision"])
 
 Epoch 0 means the original model was kept. Review the per-disease scores alongside the mean. Validation contains only six positive Pneumonia X-rays, so differences can be noisy. Once the recipe is fixed, evaluate the saved selection once on the held-out test.
 
+### Try a regularized scoring layer
+
+This experiment keeps the X-ray feature layers from `imagenet-fast` fixed. It fits three regularized logistic models, one per finding. Three patient-disjoint folds within training select how strongly to penalize large coefficients. Standardization and class weights are computed within each training fold. The final scoring layer is fit on all training X-rays and compared with the starting checkpoint on the same 436 validation X-rays.
+
+In the same Colab notebook with Drive and the project checkout available, run:
+
+```python
+%cd /content/Science-Fair-26-27
+!git pull --ff-only && PYTHONPATH=src python -u -m masking sweep \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split.csv \
+  --run /content/drive/MyDrive/masking-followup/imagenet-regularized \
+  --regularize-head-from /content/drive/MyDrive/masking-followup/imagenet-fast \
+  --baseline-only --size 160 --batch-size 32
+```
+
+Read the starting and regularized validation AP printed by the cell. The output folder saves whichever checkpoint performed better on validation. The original held-out results belong to the original checkpoint. A new independent test group would be needed to confirm any validation improvement.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.

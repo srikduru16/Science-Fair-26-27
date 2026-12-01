@@ -8,7 +8,11 @@ import matplotlib
 import numpy as np
 import pandas as pd
 import torch
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 from torchvision.models import DenseNet121_Weights, densenet121
@@ -190,6 +194,73 @@ def mean_average_precision(report):
     return sum(precision.values()) / len(precision)
 
 
+def grouped_folds(features, labels, patients, seed):
+    for offset in range(16):
+        splitter = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=seed + offset)
+        folds = list(splitter.split(features, labels, groups=patients))
+        if all(len(np.unique(labels[part])) == 2 for fold in folds for part in fold):
+            return folds
+    raise ValueError("Could not make three patient-disjoint training folds with both label outcomes.")
+
+
+def fit_regularized_head(model, training, validation, config, device):
+    features, targets = extract_training_features(model, training, device).tensors
+    features, targets = features.numpy(), targets.numpy()
+    patients = training.dataset.frame.patient.to_numpy()
+    starting_report = score(model, validation, device)
+    starting_ap = mean_average_precision(starting_report)
+    starting_weights = {key: value.detach().clone() for key, value in model.classifier.state_dict().items()}
+    strengths = {}
+    print(f"Starting checkpoint mean validation AP: {starting_ap:.4f}", flush=True)
+
+    for index, label in enumerate(LABELS):
+        truth = targets[:, index]
+        folds = grouped_folds(features, truth, patients, config["seed"])
+
+        def fit(indices, strength):
+            labels = truth[indices]
+            weight = max(1.0, np.sqrt((len(labels) - labels.sum()) / labels.sum()))
+            estimator = make_pipeline(
+                StandardScaler(),
+                LogisticRegression(C=strength, solver="liblinear", class_weight={0: 1.0, 1: weight},
+                                   max_iter=1000, random_state=config["seed"]),
+            )
+            return estimator.fit(features[indices], labels)
+
+        strengths_to_try = (0.001, 0.01, 0.1)
+        cv_scores = []
+        for strength in strengths_to_try:
+            scores = [average_precision_score(truth[check], fit(train, strength).decision_function(features[check]))
+                      for train, check in folds]
+            cv_scores.append(np.mean(scores))
+        selected = strengths_to_try[int(np.argmax(cv_scores))]
+        strengths[label] = selected
+        estimator = fit(np.arange(len(truth)), selected)
+        scaler, regression = (step for _, step in estimator.steps)
+        weights = regression.coef_[0] / scaler.scale_
+        bias = regression.intercept_[0] - weights @ scaler.mean_
+        with torch.no_grad():
+            model.classifier.weight[index].copy_(torch.as_tensor(weights, device=device))
+            model.classifier.bias[index].fill_(bias)
+        print(f"{label}: training-fold regularization selected C={selected:g}.", flush=True)
+
+    candidate = score(model, validation, device)
+    candidate_ap = mean_average_precision(candidate)
+    improved = candidate_ap > starting_ap
+    if not improved:
+        model.classifier.load_state_dict(starting_weights)
+    print(f"Regularized head mean validation AP: {candidate_ap:.4f}.", flush=True)
+    print(f"Selected {'regularized head' if improved else 'starting checkpoint'}.", flush=True)
+    return {
+        **(candidate if improved else starting_report),
+        "starting_mean_average_precision": starting_ap,
+        "regularized_mean_average_precision": candidate_ap,
+        "regularized_average_precision": candidate["average_precision"],
+        "regularization_c": strengths,
+        "selected_head": "regularized" if improved else "original",
+    }
+
+
 def tune_last_block(model, training, validation, config, device, positive_weights):
     model.requires_grad_(False)
     for layer in (model.features.denseblock4, model.features.norm5, model.classifier):
@@ -298,17 +369,19 @@ def run(args):
                 config["classification_only"] = True
         if args.train_head_only:
             config["train_head_only"] = True
-        if args.fine_tune_from is not None:
+        source_run = args.fine_tune_from or args.regularize_head_from
+        if source_run is not None:
             if (not config.get("classification_only") or args.train_head_only
-                    or args.fine_tune_from.resolve() == args.run.resolve()):
-                raise ValueError("Fine-tuning needs --baseline-only, no masks, and a separate run folder.")
-            source_config = read_run_config(args.fine_tune_from, manifest_hash)
+                    or source_run.resolve() == args.run.resolve()):
+                raise ValueError("Adapting a saved run needs --baseline-only, no masks, and a separate run folder.")
+            source_config = read_run_config(source_run, manifest_hash)
             if (not source_config.get("train_head_only") or source_config["size"] != args.size
                     or source_config.get("initialization") != "imagenet_v1"):
                 raise ValueError("Use a completed ImageNet head-only run and its original --size.")
-            source_checkpoint = args.fine_tune_from / "unmasked.pt"
+            source_checkpoint = source_run / "unmasked.pt"
+            method = "regularized_head" if args.regularize_head_from is not None else "fine_tune"
             with source_checkpoint.open("rb") as checkpoint_file:
-                config["fine_tune_checkpoint_sha256"] = hashlib.file_digest(checkpoint_file, "sha256").hexdigest()
+                config[f"{method}_checkpoint_sha256"] = hashlib.file_digest(checkpoint_file, "sha256").hexdigest()
             config["initialization"] = source_config["initialization"]
         if args.balance_labels:
             weights = training_positive_weights(frame[frame.split == "train"])
@@ -331,11 +404,11 @@ def run(args):
     if args.command == "sweep" and not config_path.exists():
         write_json(config_path, config)
 
-    def loader(split, margin):
+    def loader(split, margin, *, shuffle=True):
         training = split == "train"
         dataset = Xrays(frame[frame.split == split], images, masks, margin, config["size"],
                         paired=not training and masks is not None)
-        return DataLoader(dataset, batch_size=config["batch_size"], shuffle=training,
+        return DataLoader(dataset, batch_size=config["batch_size"], shuffle=training and shuffle,
                           generator=torch.Generator().manual_seed(config["seed"]))
 
     validation_path = args.run / "validation.json"
@@ -350,12 +423,15 @@ def run(args):
                 continue
             print(f"Margin {margin}", flush=True)
             torch.manual_seed(config["seed"])
-            training_loader = loader("train", margin)
+            training_loader = loader("train", margin, shuffle=args.regularize_head_from is None)
             validation_loader = loader("validation", margin)
             if source_checkpoint is not None:
                 model = load_classifier(source_checkpoint, device, config)
-                result = tune_last_block(model, training_loader, validation_loader,
-                                         config, device, positive_weights)
+                if args.regularize_head_from is not None:
+                    result = fit_regularized_head(model, training_loader, validation_loader, config, device)
+                else:
+                    result = tune_last_block(model, training_loader, validation_loader,
+                                             config, device, positive_weights)
             else:
                 model = classifier(
                     device, imagenet_input=args.imagenet,
