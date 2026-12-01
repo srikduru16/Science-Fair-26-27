@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-01 · Mo · daee593 · Record Ahmed's resolution comparison and uncertainty interval
 - 2026-12-01 · Mo · 372c140 · Show Colab resolution progress and saved results
 - 2026-12-01 · Mo · 548cea9 · Compare image resolutions with paired patient uncertainty estimates
 - 2026-12-01 · Mo · 60b36d6 · Test a region-aware prediction layer on frozen X-ray features
