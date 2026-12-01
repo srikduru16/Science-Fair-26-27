@@ -320,6 +320,53 @@ The starting model averages the features across the whole image. This experiment
 
 Compare the starting AP and candidate AP printed by the cell. The whole-image scoring layer is kept if the regional blend ties or scores lower. This experiment uses the same validation set as earlier comparisons. A fresh patient group would be needed to independently test a new winner.
 
+### Test higher-resolution X-rays
+
+The existing model resizes each X-ray to 160 × 160 pixels. Test whether preserving more detail at 320 × 320 helps it rank findings. Refit both sizes on the same GPU, using the same split, initialization, seed, class weighting, optimizer, and 12 scoring-layer epochs. Extracting features at 320 × 320 does more work because there are four times as many input pixels. Completion time depends on the GPU and Drive.
+
+Use the existing Colab notebook with Drive mounted and the project installed. This cell saves two separate checkpoints and compares them on validation only:
+
+```python
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+repo = Path("/content/Science-Fair-26-27")
+root = Path("/content/drive/MyDrive")
+output = root / "masking-followup"
+subprocess.run(["git", "-C", str(repo), "pull", "--ff-only"], check=True)
+
+def masking(command, *flags):
+    subprocess.run(
+        [
+            sys.executable, "-u", "-m", "masking", command,
+            "--images", str(root / "images_001"),
+            "--manifest", str(output / "split.csv"), *map(str, flags),
+        ],
+        cwd=repo,
+        env={**os.environ, "PYTHONPATH": str(repo / "src")},
+        check=True,
+    )
+
+for size in (160, 320):
+    masking(
+        "sweep", "--run", output / f"resolution-{size}",
+        "--baseline-only", "--imagenet", "--train-head-only", "--balance-labels",
+        "--epochs", 12, "--size", size, "--batch-size", 32,
+        "--learning-rate", 0.001, "--seed", 42,
+    )
+
+masking(
+    "compare-validation",
+    "--reference-run", output / "resolution-160",
+    "--run", output / "resolution-320",
+    "--output", output / "resolution-comparison.json",
+)
+```
+
+The report gives average precision for each finding, the change at 320 × 320, and a 95% interval estimated by resampling the same patients for both models. If the interval spans zero, the observed change is compatible with improvement or decline on this sample. The comparison is exploratory because validation has already guided model development. Keep the completed held-out report with the model that produced it.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.
