@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-01 · Mo · 60b36d6 · Test a region-aware prediction layer on frozen X-ray features
 - 2026-12-01 · Mo · 38342b8 · Compare a regularized prediction head using patient-grouped training folds
 - 2026-12-01 · Mo · 4f53749 · Add a judges' Colab demo for the selected model
 - 2026-12-01 · Mo · 2efabc5 · Prepare science-fair handout and results charts
