@@ -114,19 +114,26 @@ def training_positive_weights(training_frame):
     return weights.to_dict()
 
 
+def train_epoch(model, loader, optimizer, loss_fn, device, *, show_progress=False):
+    total = 0.0
+    for batch, (images, labels) in enumerate(loader, start=1):
+        optimizer.zero_grad()
+        loss = loss_fn(model(images.to(device)), labels.to(device))
+        loss.backward()
+        optimizer.step()
+        total += loss.item() * len(images)
+        if show_progress and (batch == 1 or batch % 20 == 0 or batch == len(loader)):
+            print(f"  Updated on batch {batch}/{len(loader)}.", flush=True)
+    return total / len(loader.dataset)
+
+
 def train(model, loader, epochs, learning_rate, device, positive_weights=None):
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
     loss_fn = nn.BCEWithLogitsLoss(pos_weight=positive_weights)
     model.train()
-    for epoch in range(epochs):
-        total = 0.0
-        for images, labels in loader:
-            optimizer.zero_grad()
-            loss = loss_fn(model(images.to(device)), labels.to(device))
-            loss.backward()
-            optimizer.step()
-            total += loss.item() * len(images)
-        print(f"  epoch {epoch + 1}/{epochs}  loss {total / len(loader.dataset):.4f}", flush=True)
+    for epoch in range(1, epochs + 1):
+        loss = train_epoch(model, loader, optimizer, loss_fn, device)
+        print(f"  epoch {epoch}/{epochs}  loss {loss:.4f}", flush=True)
 
 
 @torch.no_grad()
@@ -175,6 +182,48 @@ def score(model, loader, device):
             label: average_precision_score(truth[:, i], scores[:, i]) for i, label in enumerate(LABELS)
         },
         "mean_artifact_shift": float(np.concatenate(shifts).mean()) if shifts else None,
+    }
+
+
+def mean_average_precision(report):
+    precision = report["average_precision"]
+    return sum(precision.values()) / len(precision)
+
+
+def tune_last_block(model, training, validation, config, device, positive_weights):
+    model.requires_grad_(False)
+    for layer in (model.features.denseblock4, model.features.norm5, model.classifier):
+        layer.requires_grad_(True)
+    # Keep the saved batch-normalization statistics fixed during fine-tuning.
+    model.eval()
+    optimizer = torch.optim.AdamW(
+        (parameter for parameter in model.parameters() if parameter.requires_grad),
+        lr=config["learning_rate"],
+    )
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=positive_weights)
+    print("Scoring the starting checkpoint on validation.", flush=True)
+    best_report = score(model, validation, device)
+    baseline_ap = mean_average_precision(best_report)
+    best_epoch, best_ap = 0, baseline_ap
+    best_state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items()}
+    history = []
+    print(f"Starting checkpoint mean validation AP: {baseline_ap:.4f}", flush=True)
+    for epoch in range(1, config["epochs"] + 1):
+        loss = train_epoch(model, training, optimizer, loss_fn, device, show_progress=True)
+        report = score(model, validation, device)
+        ap = mean_average_precision(report)
+        history.append(ap)
+        print(f"  epoch {epoch}/{config['epochs']}  loss {loss:.4f}  validation AP {ap:.4f}", flush=True)
+        if ap > best_ap:
+            best_epoch, best_ap, best_report = epoch, ap, report
+            best_state = {name: value.detach().cpu().clone() for name, value in model.state_dict().items()}
+    model.load_state_dict(best_state)
+    print(f"Selected epoch {best_epoch} (0 means the starting checkpoint), mean AP {best_ap:.4f}.", flush=True)
+    return {
+        **best_report,
+        "starting_mean_average_precision": baseline_ap,
+        "epoch_mean_average_precision": history,
+        "selected_epoch": best_epoch,
     }
 
 
@@ -230,6 +279,7 @@ def run(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     config_path = args.run / "config.json"
     positive_weights = None
+    source_checkpoint = None
     if args.command == "sweep":
         if args.epochs < 1 or args.batch_size < 2 or args.size < 64 or args.learning_rate <= 0:
             raise ValueError("Use epochs >= 1, batch size >= 2, size >= 64, and a positive learning rate.")
@@ -248,6 +298,18 @@ def run(args):
                 config["classification_only"] = True
         if args.train_head_only:
             config["train_head_only"] = True
+        if args.fine_tune_from is not None:
+            if (not config.get("classification_only") or args.train_head_only
+                    or args.fine_tune_from.resolve() == args.run.resolve()):
+                raise ValueError("Fine-tuning needs --baseline-only, no masks, and a separate run folder.")
+            source_config = read_run_config(args.fine_tune_from, manifest_hash)
+            if (not source_config.get("train_head_only") or source_config["size"] != args.size
+                    or source_config.get("initialization") != "imagenet_v1"):
+                raise ValueError("Use a completed ImageNet head-only run and its original --size.")
+            source_checkpoint = args.fine_tune_from / "unmasked.pt"
+            with source_checkpoint.open("rb") as checkpoint_file:
+                config["fine_tune_checkpoint_sha256"] = hashlib.file_digest(checkpoint_file, "sha256").hexdigest()
+            config["initialization"] = source_config["initialization"]
         if args.balance_labels:
             weights = training_positive_weights(frame[frame.split == "train"])
             config["positive_label_weights"] = weights
@@ -288,23 +350,30 @@ def run(args):
                 continue
             print(f"Margin {margin}", flush=True)
             torch.manual_seed(config["seed"])
-            model = classifier(
-                device, imagenet_input=args.imagenet,
-                weights=DenseNet121_Weights.IMAGENET1K_V1 if args.imagenet else None,
-            )
             training_loader = loader("train", margin)
-            trainable_model = model
-            if args.train_head_only:
-                features = extract_training_features(model, training_loader, device)
-                training_loader = DataLoader(features, batch_size=config["batch_size"], shuffle=True,
-                                             generator=training_loader.generator)
-                trainable_model = model.classifier
-                print("Training the disease scoring layer.", flush=True)
-            train(trainable_model, training_loader, config["epochs"], config["learning_rate"],
-                  device, positive_weights)
-            if args.train_head_only:
-                print("Scoring the validation X-rays.", flush=True)
-            results[str(margin)] = score(model, loader("validation", margin), device)
+            validation_loader = loader("validation", margin)
+            if source_checkpoint is not None:
+                model = load_classifier(source_checkpoint, device, config)
+                result = tune_last_block(model, training_loader, validation_loader,
+                                         config, device, positive_weights)
+            else:
+                model = classifier(
+                    device, imagenet_input=args.imagenet,
+                    weights=DenseNet121_Weights.IMAGENET1K_V1 if args.imagenet else None,
+                )
+                trainable_model = model
+                if args.train_head_only:
+                    features = extract_training_features(model, training_loader, device)
+                    training_loader = DataLoader(features, batch_size=config["batch_size"], shuffle=True,
+                                                 generator=training_loader.generator)
+                    trainable_model = model.classifier
+                    print("Training the disease scoring layer.", flush=True)
+                train(trainable_model, training_loader, config["epochs"], config["learning_rate"],
+                      device, positive_weights)
+                if args.train_head_only:
+                    print("Scoring the validation X-rays.", flush=True)
+                result = score(model, validation_loader, device)
+            results[str(margin)] = result
             temporary = checkpoint.with_suffix(".tmp")
             torch.save(model.state_dict(), temporary)
             temporary.replace(checkpoint)

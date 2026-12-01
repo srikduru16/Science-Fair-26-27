@@ -237,6 +237,55 @@ print(f"Mean validation average precision: {sum(ap.values()) / len(ap):.4f}")
 
 Check the progress messages during feature extraction. The validation scores will show how this faster model performs on the follow-up split. A held-out test can follow once the training recipe is fixed.
 
+### Fine-tune the faster model
+
+Use this after completing `imagenet-fast` and before scoring the held-out test. It starts with the saved scoring layer and adjusts the last DenseNet block and scoring layer for one pass through the training X-rays. The code scores both versions on the same validation split and saves the one with higher mean average precision. If the scores tie, it keeps the starting checkpoint. Both checkpoints remain in Drive.
+
+With Drive mounted and the project setup cell complete, run:
+
+```python
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+repo = Path("/content/Science-Fair-26-27")
+subprocess.run(["git", "-C", str(repo), "pull", "--ff-only"], check=True)
+root = Path("/content/drive/MyDrive")
+output = root / "masking-followup"
+run_dir = output / "imagenet-fine"
+command = [
+    sys.executable, "-u", "-m", "masking", "sweep",
+    "--images", str(root / "images_001"),
+    "--manifest", str(output / "split.csv"),
+    "--run", str(run_dir),
+    "--baseline-only", "--fine-tune-from", str(output / "imagenet-fast"),
+    "--balance-labels", "--epochs", "1", "--size", "160",
+    "--batch-size", "32", "--learning-rate", "0.0001",
+]
+with subprocess.Popen(
+    command, cwd=repo, env={**os.environ, "PYTHONPATH": str(repo / "src")},
+    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+) as process:
+    try:
+        for line in process.stdout:
+            print(line, end="", flush=True)
+    except KeyboardInterrupt:
+        process.terminate()
+        raise
+    if process.wait():
+        raise RuntimeError("Fine-tuning stopped. See the error printed above.")
+
+scores = json.loads((run_dir / "validation.json").read_text())["conditions"]["unmasked"]
+print("Starting mean AP:", scores["starting_mean_average_precision"])
+print("Mean AP after fine-tuning:", scores["epoch_mean_average_precision"])
+print("Selected epoch:", scores["selected_epoch"])
+print("Selected model's average precision:", scores["average_precision"])
+```
+
+Epoch 0 means the original model was kept. Review the per-disease scores alongside the mean. Validation contains only six positive Pneumonia X-rays, so differences can be noisy. Once the recipe is fixed, evaluate the saved selection once on the held-out test.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.

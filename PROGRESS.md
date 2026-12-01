@@ -59,3 +59,5 @@ Add a short entry whenever you make meaningful progress, including work done in 
 | Pneumonia | 6 | 0.8659 | 0.1005 |
 | Effusion | 21 | 0.7769 | 0.2248 |
 | Cardiomegaly | 18 | 0.7261 | 0.2492 |
+
+- Added a short fine-tuning option that starts with Ahmed's trained checkpoint and updates the last DenseNet block and scoring layer. It compares checkpoints by mean average precision on the same validation split and keeps the starting checkpoint if its score is highest or tied. All five unit tests passed. A synthetic end-to-end run verified the fallback and checkpoint reload, and a parameter check confirmed that the earlier layers stayed fixed. The new run on NIH images is pending in Colab.
