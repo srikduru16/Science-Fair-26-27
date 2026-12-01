@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-01 · Mo · 58b86ac · Record Ahmed's annotated box visibility results
 - 2026-12-01 · Mo · eaf61de · Measure annotated box visibility across lung-mask margins
 - 2026-12-01 · Mo · 1fc2f9f · Record Ahmed's validation result for distinguishing findings
 - 2026-12-01 · Mo · 5a77a2e · Train finding-specific scores against cases with other findings
