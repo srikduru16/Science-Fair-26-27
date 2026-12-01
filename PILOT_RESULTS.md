@@ -84,8 +84,23 @@ The table compares training changes on the same 436 validation X-rays. The value
 | 320 × 320 inputs | 0.1150 |
 | CheXpert features with the original CheXpert scoring layer | 0.1290 |
 | CheXpert features with a scoring layer adapted on NIH X-rays, best evaluated epoch | 0.1225 |
+| New scoring layer chosen by patient-grouped folds (contrast weight 0) | 0.1239 |
 
 The original model remained the best observed candidate on this validation sample. A larger independent group of positive patients would give a more reliable test of future training changes.
+
+### Distinguishing the three findings
+
+We tried adding a training penalty for ranking a case with another finding above a case with the target finding. Three patient-separated training folds favored weight 0 for the additional penalty. The new scoring layer reached 0.1239 mean validation AP, and we kept the original at 0.1915.
+
+We also compared each target's positive images with validation images labeled for another finding and without the target label. These comparisons use only X-rays with at least one of the three recorded findings.
+
+| Target | Positive images | Images with other findings and no target label | Original ROC-AUC | New scoring layer ROC-AUC |
+| --- | ---: | ---: | ---: | ---: |
+| Pneumonia | 6 | 34 | 0.809 | 0.716 |
+| Effusion | 21 | 19 | 0.637 | 0.599 |
+| Cardiomegaly | 18 | 22 | 0.679 | 0.601 |
+
+The original model ranked cases above chance for all three comparisons on this sample. The small groups and report-derived labels limit what we can infer about how reliably it distinguishes the findings on new patients.
 
 ### Exploratory resolution comparison
 
