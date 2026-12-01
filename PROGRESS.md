@@ -50,4 +50,12 @@ Add a short entry whenever you make meaningful progress, including work done in 
 | Validation | 436 | 200 | 6 | 18 | 15 |
 | Test | 410 | 200 | 5 | 12 | 15 |
 
-- Ahmed reported that the original Colab comparison showed only its launch message after 23 minutes. Added a faster ImageNet option that reuses the full follow-up split and trains the scoring layer on cached features. All five tests passed. A matched three-epoch CPU test on synthetic X-rays took 7.1 seconds for the scoring layer alone and 17.6 seconds for full fine-tuning. The test confirmed that the feature weights and buffers stayed fixed and the trained checkpoint could be scored. Real-data timing and validation scores are pending in Colab.
+- Ahmed reported that the original Colab comparison showed only its launch message after 23 minutes. Added a faster ImageNet option that reuses the full follow-up split and trains the scoring layer on cached features. All five tests passed. A matched three-epoch CPU test on synthetic X-rays took 7.1 seconds for the scoring layer alone and 17.6 seconds for full fine-tuning. The test confirmed that the feature weights and buffers stayed fixed and the trained checkpoint could be scored.
+
+- Ahmed completed the faster whole-image model on Colab CPU. It extracted features from all 4,153 training X-rays and trained the scoring layer for 12 epochs. Training loss fell from 0.5121 to 0.3426. The model reached mean validation average precision of 0.1915 on 436 X-rays. The held-out evaluation and same-split comparison with other training recipes remain pending.
+
+| Label | Positive validation X-rays | Validation ROC-AUC | Validation average precision |
+| --- | ---: | ---: | ---: |
+| Pneumonia | 6 | 0.8659 | 0.1005 |
+| Effusion | 21 | 0.7769 | 0.2248 |
+| Cardiomegaly | 18 | 0.7261 | 0.2492 |
