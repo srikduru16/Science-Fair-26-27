@@ -188,6 +188,55 @@ else:
 
 Review the printed positive patient counts before starting training. If the planner cannot meet the minimum, add more eligible positive patients before proceeding. Keep the saved manifest fixed across recipes.
 
+### Train a faster model
+
+Use this when you want one trained model and a validation score sooner. It uses ImageNet weights, keeps the feature layers fixed, and learns a new three-label scoring layer from all training X-rays. The slowest step is reading the X-rays from Drive and extracting their features once at 160 × 160 pixels. The twelve training passes after that use the cached features in memory. This run saves under `masking-followup/imagenet-fast`.
+
+Stop the old training cell if it is still running. With Drive mounted and the project setup cell complete, run:
+
+```python
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+repo = Path("/content/Science-Fair-26-27")
+subprocess.run(["git", "-C", str(repo), "pull", "--ff-only"], check=True)
+root = Path("/content/drive/MyDrive")
+output = root / "masking-followup"
+run_dir = output / "imagenet-fast"
+
+command = [
+    sys.executable, "-u", "-m", "masking", "sweep",
+    "--images", str(root / "images_001"),
+    "--manifest", str(output / "split.csv"),
+    "--run", str(run_dir),
+    "--baseline-only", "--imagenet", "--train-head-only", "--balance-labels",
+    "--epochs", "12", "--size", "160", "--batch-size", "32", "--learning-rate", "0.001",
+]
+with subprocess.Popen(
+    command, cwd=repo, env={**os.environ, "PYTHONPATH": str(repo / "src")},
+    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+) as process:
+    try:
+        for line in process.stdout:
+            print(line, end="", flush=True)
+    except KeyboardInterrupt:
+        process.terminate()
+        raise
+    if process.wait():
+        raise RuntimeError("Training stopped. See the error above.")
+
+scores = json.loads((run_dir / "validation.json").read_text())["conditions"]["unmasked"]
+ap = scores["average_precision"]
+print("Validation ROC-AUC:", scores["roc_auc"])
+print("Validation average precision:", ap)
+print(f"Mean validation average precision: {sum(ap.values()) / len(ap):.4f}")
+```
+
+Check the progress messages during feature extraction. The validation scores will show how this faster model performs on the follow-up split. A held-out test can follow once the training recipe is fixed.
+
 ### Compare two training recipes
 
 Run this in the same session. The whole-image comparison runs directly on the X-rays. The ImageNet model downloads the official torchvision weights on its first run.

@@ -10,7 +10,7 @@ import pandas as pd
 import torch
 from sklearn.metrics import average_precision_score, roc_auc_score
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, TensorDataset
 from torchvision.models import DenseNet121_Weights, densenet121
 
 from .data import LABELS, MARGINS, SPLITS, Xrays, index_png
@@ -129,6 +129,23 @@ def train(model, loader, epochs, learning_rate, device, positive_weights=None):
         print(f"  epoch {epoch + 1}/{epochs}  loss {total / len(loader.dataset):.4f}", flush=True)
 
 
+@torch.no_grad()
+def extract_training_features(model, loader, device):
+    model.features.eval()
+    features, targets = [], []
+    processed = 0
+    total = len(loader.dataset)
+    print(f"Extracting ImageNet features from {total:,} training X-rays.", flush=True)
+    for step, (images, labels) in enumerate(loader, start=1):
+        activations = model.features(images.to(device))
+        features.append(activations.relu_().mean(dim=(2, 3)).cpu())
+        targets.append(labels)
+        processed += len(labels)
+        if step == 1 or step % 10 == 0 or processed == total:
+            print(f"  Features ready for {processed:,}/{total:,} X-rays.", flush=True)
+    return TensorDataset(torch.cat(features), torch.cat(targets))
+
+
 @torch.inference_mode()
 def score(model, loader, device):
     model.eval()
@@ -207,6 +224,7 @@ def plot_tradeoff(table, output):
 
 def run(args):
     args.run.mkdir(parents=True, exist_ok=True)
+    print("Reading the saved patient split.", flush=True)
     manifest_hash = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
     frame = read_manifest(args.manifest)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -215,6 +233,8 @@ def run(args):
     if args.command == "sweep":
         if args.epochs < 1 or args.batch_size < 2 or args.size < 64 or args.learning_rate <= 0:
             raise ValueError("Use epochs >= 1, batch size >= 2, size >= 64, and a positive learning rate.")
+        if args.train_head_only and (not args.baseline_only or not args.imagenet or args.masks is not None):
+            raise ValueError("Use --train-head-only with --baseline-only and --imagenet, without --masks.")
         config = {
             "manifest_sha256": manifest_hash, "epochs": args.epochs, "batch_size": args.batch_size,
             "size": args.size, "learning_rate": args.learning_rate, "seed": args.seed,
@@ -226,6 +246,8 @@ def run(args):
             config["baseline_only"] = True
             if args.masks is None:
                 config["classification_only"] = True
+        if args.train_head_only:
+            config["train_head_only"] = True
         if args.balance_labels:
             weights = training_positive_weights(frame[frame.split == "train"])
             config["positive_label_weights"] = weights
@@ -238,6 +260,7 @@ def run(args):
     else:
         config = read_run_config(args.run, manifest_hash)
 
+    print(f"Using {device}. Checking X-ray files.", flush=True)
     images, masks = index_run_inputs(args, config)
     available = images.keys() if masks is None else images.keys() & masks.keys()
     missing = set(frame.image) - available
@@ -253,7 +276,6 @@ def run(args):
         return DataLoader(dataset, batch_size=config["batch_size"], shuffle=training,
                           generator=torch.Generator().manual_seed(config["seed"]))
 
-    print(f"Using {device}", flush=True)
     validation_path = args.run / "validation.json"
     if args.command == "sweep":
         results = {}
@@ -270,8 +292,18 @@ def run(args):
                 device, imagenet_input=args.imagenet,
                 weights=DenseNet121_Weights.IMAGENET1K_V1 if args.imagenet else None,
             )
-            train(model, loader("train", margin), config["epochs"], config["learning_rate"],
+            training_loader = loader("train", margin)
+            trainable_model = model
+            if args.train_head_only:
+                features = extract_training_features(model, training_loader, device)
+                training_loader = DataLoader(features, batch_size=config["batch_size"], shuffle=True,
+                                             generator=training_loader.generator)
+                trainable_model = model.classifier
+                print("Training the disease scoring layer.", flush=True)
+            train(trainable_model, training_loader, config["epochs"], config["learning_rate"],
                   device, positive_weights)
+            if args.train_head_only:
+                print("Scoring the validation X-rays.", flush=True)
             results[str(margin)] = score(model, loader("validation", margin), device)
             temporary = checkpoint.with_suffix(".tmp")
             torch.save(model.state_dict(), temporary)

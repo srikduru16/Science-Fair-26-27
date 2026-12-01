@@ -43,6 +43,8 @@ def main():
                                  help="Initialize DenseNet with ImageNet weights, then fine-tune on X-rays.")
             options.add_argument("--baseline-only", action="store_true",
                                  help="Train and validate only the whole-image model.")
+            options.add_argument("--train-head-only", action="store_true",
+                                 help="Reuse frozen ImageNet features and train only the disease scoring layer.")
             options.add_argument(
                 "--balance-labels", action="store_true",
                 help="Give rare positive labels more weight using training counts only.",

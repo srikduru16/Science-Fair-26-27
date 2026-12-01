@@ -49,3 +49,5 @@ Add a short entry whenever you make meaningful progress, including work done in 
 | Train | 4,153 | 935 | 37 | 147 | 63 |
 | Validation | 436 | 200 | 6 | 18 | 15 |
 | Test | 410 | 200 | 5 | 12 | 15 |
+
+- Ahmed reported that the original Colab comparison showed only its launch message after 23 minutes. Added a faster ImageNet option that reuses the full follow-up split and trains the scoring layer on cached features. All five tests passed. A matched three-epoch CPU test on synthetic X-rays took 7.1 seconds for the scoring layer alone and 17.6 seconds for full fine-tuning. The test confirmed that the feature weights and buffers stayed fixed and the trained checkpoint could be scored. Real-data timing and validation scores are pending in Colab.
