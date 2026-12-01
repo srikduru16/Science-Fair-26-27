@@ -52,6 +52,18 @@ The selection rule chose no margin, so the held-out report scored the unmasked m
 
 The pilot demonstrated a trade-off in this sample. The tight mask successfully blocked the test stripe, and none of the tested margins preserved both disease scores while also blocking enough of the stripe's effect. The held-out baseline's modest scores and the small number of positive cases limit how far we can generalize. The stripe represents one artificial background cue. The experiment uses report-derived labels and serves as a research benchmark.
 
-For a follow-up, add positive patients and reserve a fresh patient-level test group. Of 1,001 patients outside the pilot in the current image folder, 15 had Pneumonia, 80 had Effusion, and 59 had Cardiomegaly. The code also offers an optional training setting that gives rare positive labels more weight. Its ability to run was checked on synthetic data. Its effect on real X-rays remains to be measured in a separate experiment.
+## 4,999-image follow-up
 
-*Source for the numerical results: Ahmed's Colab `validation.json` and `heldout.json` for the completed 500-image pilot. See [project design](PROJECT.md) and [team progress](PROGRESS.md) for the protocol and run history.*
+We tested whether a whole-image model trained on a larger sample could rank the three findings on fresh patients. We used 4,153 training X-rays, 436 validation X-rays, and 410 held-out X-rays. Patients from the original pilot were eligible only for training in the follow-up. The model used fixed ImageNet DenseNet-121 features and trained a scoring layer that gave more weight to rare positive examples.
+
+On the same validation split, the original scoring-layer model reached **0.1915 mean average precision**. One pass of fine-tuning the last DenseNet block reached **0.1303**, so we kept the original model and scored it on the held-out group.
+
+| Finding | Positive test X-rays | Positive test patients | ROC-AUC | Average precision |
+| --- | ---: | ---: | ---: | ---: |
+| Pneumonia | 7 | 5 | 0.780 | 0.154 |
+| Effusion | 15 | 12 | 0.813 | 0.265 |
+| Cardiomegaly | 23 | 15 | 0.826 | 0.326 |
+
+The three findings averaged **0.248 average precision** on the held-out group. The scores describe how the model ranked cases. The small positive counts, especially five Pneumonia-positive patients, limit how precisely we can estimate performance. The follow-up tested whole-image disease ranking. It used a different patient split from the original pilot, so the two sets of test scores are descriptive. The mask and stripe conclusions come from the 500-image experiment.
+
+Numerical results come from Ahmed's Colab validation and held-out reports. [Project design](PROJECT.md) and [team progress](PROGRESS.md)

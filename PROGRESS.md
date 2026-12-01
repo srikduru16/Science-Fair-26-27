@@ -52,7 +52,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - Ahmed reported that the original Colab comparison showed only its launch message after 23 minutes. Added a faster ImageNet option that reuses the full follow-up split and trains the scoring layer on cached features. All five tests passed. A matched three-epoch CPU test on synthetic X-rays took 7.1 seconds for the scoring layer alone and 17.6 seconds for full fine-tuning. The test confirmed that the feature weights and buffers stayed fixed and the trained checkpoint could be scored.
 
-- Ahmed completed the faster whole-image model on Colab CPU. It extracted features from all 4,153 training X-rays and trained the scoring layer for 12 epochs. Training loss fell from 0.5121 to 0.3426. The model reached mean validation average precision of 0.1915 on 436 X-rays. The held-out evaluation and same-split comparison with other training recipes remain pending.
+- Ahmed completed the faster whole-image model on Colab CPU. It extracted features from all 4,153 training X-rays and trained the scoring layer for 12 epochs. Training loss fell from 0.5121 to 0.3426. The model reached mean validation average precision of 0.1915 on 436 X-rays.
 
 | Label | Positive validation X-rays | Validation ROC-AUC | Validation average precision |
 | --- | ---: | ---: | ---: |
@@ -62,4 +62,5 @@ Add a short entry whenever you make meaningful progress, including work done in 
 
 - Added a short fine-tuning option that starts with Ahmed's trained checkpoint and updates the last DenseNet block and scoring layer. It compares checkpoints by mean average precision on the same validation split and keeps the starting checkpoint if its score is highest or tied. All five unit tests passed. A synthetic end-to-end run verified the fallback and checkpoint reload, and a parameter check confirmed that the earlier layers stayed fixed.
 
-- Ahmed completed one fine-tuning epoch on all 4,153 training X-rays in Colab. On the same 436 validation X-rays, mean average precision fell from 0.1915 (starting checkpoint) to 0.1303 (fine-tuned checkpoint). Selection kept epoch 0, the original frozen-feature model. The next step is to evaluate it on the 410 held-out X-rays.
+- Ahmed completed one fine-tuning epoch on all 4,153 training X-rays in Colab. On the same 436 validation X-rays, mean average precision fell from 0.1915 (starting checkpoint) to 0.1303 (fine-tuned checkpoint). Selection kept epoch 0, the original frozen-feature model.
+- Ahmed evaluated the selected whole-image checkpoint on the 410 held-out X-rays and reported ROC-AUC of 0.7802 for Pneumonia, 0.8130 for Effusion, and 0.8257 for Cardiomegaly. Average precision was 0.1542, 0.2646, and 0.3259, respectively, for a mean of 0.2482. The test set contained only five Pneumonia-positive patients. The follow-up measured disease ranking for whole images with zero synthetic-stripe pairs. The results are in [PILOT_RESULTS.md](PILOT_RESULTS.md#4999-image-follow-up).
