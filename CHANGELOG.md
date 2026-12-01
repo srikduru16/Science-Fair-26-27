@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-01 · Mo · 820f73a · Record Ahmed's same-split fine-tuning comparison
 - 2026-12-01 · Mo · d0b148b · Fine-tune the last DenseNet block and keep the best validation checkpoint
 - 2026-12-01 · Mo · 0c10ae8 · Record Ahmed's fast model validation results
 - 2026-12-01 · Mo · a8fc955 · Add a faster frozen-feature training option for Colab
