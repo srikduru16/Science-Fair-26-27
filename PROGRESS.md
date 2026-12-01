@@ -75,3 +75,5 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Added a region-aware candidate that pools features from a 2 × 2 grid and blends its prediction with the original model's prediction. The comparison keeps the original when the blend fails to improve mean validation AP.
 - Ahmed completed the regional run in Colab. It reached 0.1900 mean validation AP compared with 0.1915 for the starting checkpoint, which remained selected.
 - Added a reproducible resolution comparison for 160 × 160 and 320 × 320 inputs. The report compares the same validation patients and computes paired patient-level uncertainty intervals for changes in average precision. The comparison on NIH images is pending.
+
+- Ahmed reported that the resolution cell ended with no visible output. Updated the Colab instructions to stream command output, show errors, and print mean AP from the saved comparison file. The NIH comparison results are still unconfirmed.

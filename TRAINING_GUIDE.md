@@ -328,6 +328,7 @@ Use the existing Colab notebook with Drive mounted and the project installed. Th
 
 ```python
 from pathlib import Path
+import json
 import os
 import subprocess
 import sys
@@ -338,7 +339,7 @@ output = root / "masking-followup"
 subprocess.run(["git", "-C", str(repo), "pull", "--ff-only"], check=True)
 
 def masking(command, *flags):
-    subprocess.run(
+    with subprocess.Popen(
         [
             sys.executable, "-u", "-m", "masking", command,
             "--images", str(root / "images_001"),
@@ -346,10 +347,21 @@ def masking(command, *flags):
         ],
         cwd=repo,
         env={**os.environ, "PYTHONPATH": str(repo / "src")},
-        check=True,
-    )
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    ) as process:
+        try:
+            for line in process.stdout:
+                print(line, end="", flush=True)
+        except KeyboardInterrupt:
+            process.terminate()
+            raise
+        if process.wait():
+            raise RuntimeError(f"{command} stopped. See the output above.")
 
 for size in (160, 320):
+    print(f"Running {size} × {size}", flush=True)
     masking(
         "sweep", "--run", output / f"resolution-{size}",
         "--baseline-only", "--imagenet", "--train-head-only", "--balance-labels",
@@ -357,12 +369,17 @@ for size in (160, 320):
         "--learning-rate", 0.001, "--seed", 42,
     )
 
+report_file = output / "resolution-comparison.json"
 masking(
     "compare-validation",
     "--reference-run", output / "resolution-160",
     "--run", output / "resolution-320",
-    "--output", output / "resolution-comparison.json",
+    "--output", report_file,
 )
+mean = json.loads(report_file.read_text())["average_precision"]["mean"]
+low, high = mean["paired_patient_interval_95"]
+print(f"Mean AP: {mean['reference_ap']:.4f} → {mean['candidate_ap']:.4f}")
+print(f"Change: {mean['change']:+.4f}, 95% interval [{low:+.4f}, {high:+.4f}]")
 ```
 
 The report gives average precision for each finding, the change at 320 × 320, and a 95% interval estimated by resampling the same patients for both models. If the interval spans zero, the observed change is compatible with improvement or decline on this sample. The comparison is exploratory because validation has already guided model development. Keep the completed held-out report with the model that produced it.
