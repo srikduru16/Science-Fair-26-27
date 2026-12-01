@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-01 · Mo · 1fc2f9f · Record Ahmed's validation result for distinguishing findings
 - 2026-12-01 · Mo · 5a77a2e · Train finding-specific scores against cases with other findings
 - 2026-12-01 · Mo · 2e0375d · Summarize Ahmed's validation experiments and CheXpert result
 - 2026-12-01 · Mo · ad44813 · Test transfer from a CheXpert chest X-ray checkpoint
