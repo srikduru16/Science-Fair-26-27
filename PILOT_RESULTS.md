@@ -56,6 +56,22 @@ The selection rule chose no margin, so the held-out report scored the unmasked m
 
 The pilot demonstrated a trade-off in this sample. The tight mask successfully blocked the test stripe, and none of the tested margins preserved both disease scores while also blocking enough of the stripe's effect. The held-out baseline's modest scores and the small number of positive cases limit how far we can generalize. The stripe represents one artificial background cue. The experiment uses report-derived labels and serves as a research benchmark.
 
+## Annotated box visibility audit
+
+We matched 13 NIH bounding boxes to 13 available X-rays, generated lung masks with ChestX-Det PSPNet, and measured the percentage of each annotated box visible at the original pilot's mask margins. Each column is the mean percentage across the X-rays with that finding, rounded to one decimal place.
+
+| Mask margin | Cardiomegaly (9 X-rays) | Effusion (1 X-ray) | Pneumonia (3 X-rays) |
+| --- | ---: | ---: | ---: |
+| 0% | 69.4% | 29.0% | 81.9% |
+| 5% | 88.3% | 64.1% | 95.6% |
+| 10% | 98.0% | 93.0% | 99.2% |
+| 15% | 99.8% | 100.0% | 99.9% |
+| 20% | 100.0% | 100.0% | 100.0% |
+| 25% | 100.0% | 100.0% | 100.0% |
+| Unmasked | 100.0% | 100.0% | 100.0% |
+
+For Cardiomegaly, a 10% margin kept **28.6 percentage points** more of the annotated boxes visible than the tight mask. This supports the possibility that tight masking can remove parts of regions relevant to the task. The audit measures box visibility on a small sample. The 500-image classification experiment provides the evidence about model scores. The Effusion value describes one X-ray.
+
 ## 4,999-image follow-up
 
 We tested whether a whole-image model trained on a larger sample could rank the three findings on fresh patients. We used 4,153 training X-rays, 436 validation X-rays, and 410 held-out X-rays. Patients from the original pilot were eligible only for training in the follow-up. The model used fixed ImageNet DenseNet-121 features and trained a scoring layer that gave more weight to rare positive examples.
@@ -106,4 +122,4 @@ The original model ranked cases above chance for all three comparisons on this s
 
 With the same training settings and patient split, the 160 × 160 input scored **0.1915** mean validation average precision and the 320 × 320 input scored **0.1150**. The higher-resolution score was **0.0765 lower**, with a paired patient bootstrap 95% interval of **[−0.2238, +0.0086]** for the change. The observed result favored 160 × 160, and the interval includes zero. We kept the 160 × 160 model and its original held-out results.
 
-Numerical results come from Ahmed's Colab validation and held-out reports. [Project design](PROJECT.md) and [team progress](PROGRESS.md)
+Numerical results come from Ahmed's Colab validation, held-out, and coverage reports. [Project design](PROJECT.md) and [team progress](PROGRESS.md)
