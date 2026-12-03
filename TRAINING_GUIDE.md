@@ -460,12 +460,27 @@ The completed 4,999-image follow-up scored whole images. To test the original ma
 
 ### Generate and review the masks
 
-Use a GPU Colab session with Drive mounted and the project installed. This cell generates PSPNet masks for all 4,999 images in the saved split, checks their dimensions and pixel values, and creates a preview. Rerunning the cell reuses valid masks in the new folder. The weights path reuses the cache from the earlier box audit if present.
+Use a GPU Colab session. This cell mounts Drive and clones the project if the runtime is fresh. It generates PSPNet masks for all 4,999 images in the saved split, checks their dimensions and pixel values, and creates a preview. Rerunning the cell reuses valid masks. The weights path reuses the cache from the earlier box audit if present.
 
 ```python
+from google.colab import drive
+from pathlib import Path
+import subprocess
+
+drive.mount("/content/drive")
+repo = Path("/content/Science-Fair-26-27")
+if (repo / ".git").is_dir():
+    subprocess.run(["git", "pull", "--ff-only"], cwd=repo, check=True)
+else:
+    subprocess.run([
+        "git", "clone",
+        "https://github.com/srikduru16/Science-Fair-26-27.git",
+        str(repo),
+    ], check=True)
+
 %cd /content/Science-Fair-26-27
-%pip install -q torchxrayvision==1.5.7
-!git pull --ff-only && PYTHONPATH=src python -u -m masking segment-masks \
+%pip install -q -r requirements.txt torchxrayvision==1.5.7
+!PYTHONPATH=src python -u -m masking segment-masks \
   --images /content/drive/MyDrive/images_001 \
   --manifest /content/drive/MyDrive/masking-followup/split.csv \
   --masks /content/drive/MyDrive/masking-followup/lung-masks \
