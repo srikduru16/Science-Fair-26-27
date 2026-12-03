@@ -146,6 +146,24 @@ def add_artifact(image, mask):
     return modified, True
 
 
+def read_xray(path, size):
+    with Image.open(path) as source:
+        original_size = source.size
+        image = np.asarray(source.convert("L").resize((size, size), Image.Resampling.BILINEAR),
+                           dtype=np.float32) / 255
+    return image, original_size
+
+
+def read_lung_mask(path, size, original_size):
+    with Image.open(path) as source:
+        if original_size != source.size:
+            raise ValueError(f"Image and mask sizes differ for {path.name}. Align them before training.")
+        mask = np.asarray(source.convert("L").resize((size, size), Image.Resampling.NEAREST)) > 0
+    if not mask.any() or mask.all():
+        raise ValueError(f"Empty or full lung mask for {path.name}.")
+    return mask
+
+
 class Xrays(Dataset):
     def __init__(self, frame, images, masks, margin, size, paired=False):
         self.frame = frame.reset_index(drop=True)
@@ -160,20 +178,11 @@ class Xrays(Dataset):
 
     def __getitem__(self, index):
         row = self.frame.iloc[index]
-        size = (self.size, self.size)
-        with Image.open(self.images[row.image]) as source:
-            original_size = source.size
-            image = np.asarray(source.convert("L").resize(size, Image.Resampling.BILINEAR),
-                               dtype=np.float32) / 255
+        image, original_size = read_xray(self.images[row.image], self.size)
         labels = row[list(LABELS)].to_numpy(dtype=np.float32)
         if self.masks is None:
             return image[None], labels
-        with Image.open(self.masks[row.image]) as source_mask:
-            if original_size != source_mask.size:
-                raise ValueError(f"Image and mask sizes differ for {row.image}. Align them before training.")
-            mask = np.asarray(source_mask.convert("L").resize(size, Image.Resampling.NEAREST)) > 0
-        if not mask.any() or mask.all():
-            raise ValueError(f"Empty or full lung mask for {row.image}.")
+        mask = read_lung_mask(self.masks[row.image], self.size, original_size)
         keep = apply_margin(mask, self.margin)
         clean = (image * keep)[None]
         if self.paired:

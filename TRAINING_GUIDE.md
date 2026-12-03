@@ -511,6 +511,22 @@ If you saved `split-with-masks.csv`, pass that same file as `--manifest` for the
 
 The existing 410-image test report covers the whole-image follow-up. The new margin comparison is exploratory. Use a fresh patient group for an independent evaluation after choosing a margin. The segmenter's ChestX-Det data come from NIH ChestX-14, so record that possible overlap when discussing how independently the full pipeline was tested. [ChestX-Det dataset](https://github.com/Deepwise-AILab/ChestX-Det-Dataset)
 
+### Make the mask overlay and expansion figures
+
+This cell uses one validation X-ray, its saved mask, and the input size from the completed sweep. By default it picks the example with a fixed seed and shows the 10% expansion. It saves both PNGs in Drive.
+
+```python
+%cd /content/Science-Fair-26-27
+!git pull --ff-only && PYTHONPATH=src python -u -m masking mask-figures \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split-with-masks.csv \
+  --masks /content/drive/MyDrive/masking-followup/lung-masks \
+  --run /content/drive/MyDrive/masking-followup/margin-sweep \
+  --output /content/drive/MyDrive/masking-followup/mask-figures
+```
+
+The image on the left of each figure is the same whole X-ray. The green overlay shows the generated mask. In the second figure, black pixels outside each mask show the area set to zero for the model. The larger study selected the 0% mask. The 10% panel illustrates expansion. Share the figures with your teammate through the project Drive.
+
 ## How we choose a margin
 
 For each condition, report ROC-AUC and average precision for each disease. ROC-AUC measures how well predictions rank positive cases above negative cases. For Effusion and Cardiomegaly, the current rule requires at least 95% of the unmasked model's ROC-AUC for each condition. For example, 95% of an unmasked ROC-AUC of 0.80 is 0.76.

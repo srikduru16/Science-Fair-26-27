@@ -124,6 +124,20 @@ With the same training settings and patient split, the 160 × 160 input scored *
 
 ## Larger masking and stripe experiment
 
-Ahmed's Colab log records that all seven conditions trained on the same 4,151 X-rays with valid masks. The sweep selected the 0% margin on validation. The selection rule required at least 95% of the unmasked ROC-AUC for Effusion and Cardiomegaly separately, and at least a 90% reduction in mean prediction shift from the synthetic stripe. The exact scores and eligible pair counts are pending from the saved validation report.
+The sweep compared all seven conditions on the same 436 validation X-rays and 432 eligible stripe pairs. Each model used the same 4,151 training X-rays after the two unusable masks were excluded. The selection rule required at least 95% of the unmasked ROC-AUC for Effusion and Cardiomegaly separately and at least a 90% reduction in mean prediction shift from the synthetic stripe.
+
+| Mask margin | Pneumonia ROC-AUC | Effusion ROC-AUC | Cardiomegaly ROC-AUC | Mean stripe effect (percentage points) | Met targets |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 0% | 0.517 | 0.744 | 0.886 | 0.000 | Yes |
+| 5% | 0.419 | 0.752 | 0.855 | 1.596 | No |
+| 10% | 0.444 | 0.761 | 0.861 | 1.982 | No |
+| 15% | 0.660 | 0.784 | 0.855 | 2.113 | No |
+| 20% | 0.698 | 0.776 | 0.821 | 1.967 | No |
+| 25% | 0.795 | 0.767 | 0.765 | 2.025 | No |
+| Unmasked | 0.858 | 0.779 | 0.727 | 2.694 | Baseline |
+
+The 0% mask was the only condition that passed. It retained **95.6% of the unmasked Effusion ROC-AUC**, reached **121.9% of the unmasked Cardiomegaly ROC-AUC**, and eliminated the measured prediction shift from this stripe. Its Pneumonia ROC-AUC fell from **0.858 to 0.517**. Pneumonia was outside the selection rule and had six positive images in validation. These scores describe performance on the validation split used to choose the margin. The previous 410-image report covers the whole-image model, and an independent evaluation of the tight mask remains to be done.
+
+The [mask figure command](TRAINING_GUIDE.md#make-the-mask-overlay-and-expansion-figures) illustrates how the saved lung mask and an example expansion were applied.
 
 Numerical results come from Ahmed's Colab validation, held-out, and coverage reports. [Project design](PROJECT.md) and [team progress](PROGRESS.md)

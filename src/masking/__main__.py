@@ -84,6 +84,15 @@ def main():
     )
     segment.add_argument("--batch-size", type=int, default=4)
 
+    figures = commands.add_parser("mask-figures", help="Save an overlay and mask comparison for one validation X-ray.")
+    figures.add_argument("--images", type=Path, required=True)
+    figures.add_argument("--masks", type=Path, required=True)
+    figures.add_argument("--manifest", type=Path, required=True)
+    figures.add_argument("--run", type=Path, required=True)
+    figures.add_argument("--output", type=Path, required=True)
+    figures.add_argument("--margin", type=int, choices=MARGINS[1:-1], default=10)
+    figures.add_argument("--image", help="Select a validation filename instead of the fixed-seed example.")
+
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -113,6 +122,10 @@ def main():
             from .segmentation import run_segmentation
 
             run_segmentation(args)
+        elif args.command == "mask-figures":
+            from .mask_figures import render_mask_figures
+
+            render_mask_figures(args)
         else:
             from .experiment import run
 
