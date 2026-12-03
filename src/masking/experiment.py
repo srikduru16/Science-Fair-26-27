@@ -23,6 +23,11 @@ from .data import LABELS, MARGINS, SPLITS, Xrays, index_png
 
 def read_manifest(path):
     frame = pd.read_csv(path, dtype={"patient": str})
+    validate_manifest(frame)
+    return frame
+
+
+def validate_manifest(frame):
     if (frame.image.duplicated().any() or frame.patient.isna().any()
             or set(frame.split) != set(SPLITS)
             or frame.groupby("patient").split.nunique().max() != 1):
@@ -31,7 +36,6 @@ def read_manifest(path):
         for label in LABELS:
             if set(part[label]) != {0, 1}:
                 raise ValueError(f"{split} needs binary labels with both outcomes for {label}.")
-    return frame
 
 
 def write_json(path, payload):

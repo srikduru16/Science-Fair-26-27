@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 import torch
 
-from .data import index_png
+from .data import LABELS, SPLITS, index_png
 
 
 def load_segmenter(cache):
@@ -74,11 +74,33 @@ def save_preview(frame, images, masks, output):
     print(f"Saved mask preview: {output}", flush=True)
 
 
+def save_usable_manifest(frame, path):
+    from .experiment import validate_manifest
+
+    validate_manifest(frame)
+    csv = frame.to_csv(index=False)
+    if path.exists():
+        if path.read_text(encoding="utf-8") != csv:
+            raise ValueError("The usable manifest would change. Choose a new --usable-manifest path.")
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as file:
+            file.write(csv)
+    for split in SPLITS:
+        group = frame.loc[frame.split == split]
+        positive_patients = group.groupby("patient")[list(LABELS)].max().sum().to_dict()
+        print(f"{split}: {len(group):,} images, {group.patient.nunique():,} patients, "
+              f"positive patients {positive_patients}", flush=True)
+    print(f"Saved usable split: {path}", flush=True)
+
+
 def run_segmentation(args):
     from .experiment import read_manifest
 
     if args.batch_size < 1:
         raise ValueError("Use a positive segmentation batch size.")
+    if args.usable_manifest is not None and args.usable_manifest.resolve() == args.manifest.resolve():
+        raise ValueError("Choose a different path for --usable-manifest to preserve the original split.")
     images_root = args.images.resolve()
     mask_root = args.masks.resolve()
     if images_root.is_relative_to(mask_root) or mask_root.is_relative_to(images_root):
@@ -125,8 +147,14 @@ def run_segmentation(args):
         checked = start + len(current_batch)
         if checked == len(filenames) or start // 100 != checked // 100:
             print(f"Checked {checked:,}/{len(filenames):,} masks.", flush=True)
-    if failures:
+    if failures and args.usable_manifest is None:
         raise ValueError(f"{len(failures)} masks were empty or full. First failures: {', '.join(failures[:8])}.")
-    print(f"Ready: {len(filenames):,} masks.", flush=True)
+    usable = frame.loc[~frame.image.isin(failures)]
+    if failures:
+        print(f"Excluding {len(failures)} X-rays with invalid masks from every condition: "
+              f"{', '.join(failures[:8])}.", flush=True)
+    if args.usable_manifest is not None:
+        save_usable_manifest(usable, args.usable_manifest)
+    print(f"Ready: {len(usable):,} masks.", flush=True)
     if args.preview is not None:
-        save_preview(frame, images, args.masks, args.preview)
+        save_preview(usable, images, args.masks, args.preview)

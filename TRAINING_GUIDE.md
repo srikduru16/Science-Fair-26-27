@@ -456,7 +456,7 @@ This follow-up compares how well the models rank diseases. The synthetic stripe 
 
 ## Repeat the masking and stripe experiment on 4,999 X-rays
 
-The completed 4,999-image follow-up scored whole images. To test the original masking question on the larger split, reuse `masking-followup/split.csv` and train all seven conditions. Fit each scoring layer with the same frozen ImageNet feature extractor, input size, seed, class weighting, and training settings. Each condition is scored on the same 436 validation X-rays. The code adds the stripe before applying the mask, and compares paired predictions to measure the mark's effect.
+The completed 4,999-image follow-up scored whole images. To test the original masking question on the larger split, start with `masking-followup/split.csv` and train all seven conditions. Fit each scoring layer with the same frozen ImageNet feature extractor, input size, seed, class weighting, and training settings. Each condition is scored on the same validation X-rays with valid masks. The code adds the stripe before applying the mask, and compares paired predictions to measure the mark's effect.
 
 ### Generate and review the masks
 
@@ -490,6 +490,8 @@ else:
 
 Look for `Ready: 4,999 masks.` Open the preview in Drive and check that the green broadly covers both lung fields. The preview samples training and validation X-rays. Record the spot-check outcome before training.
 
+If the segmenter reports empty or full masks, rerun mask generation with `--batch-size 1 --usable-manifest /content/drive/MyDrive/masking-followup/split-with-masks.csv`. The existing valid masks are reused. The command retries the missing masks individually and saves a separate split containing the valid cases. It prints any exclusions and checks that every split still contains positive and negative examples for each finding. Keep the original `split.csv` for the whole-image follow-up.
+
 ### Run the seven-condition comparison
 
 ```python
@@ -504,6 +506,8 @@ Look for `Ready: 4,999 masks.` Open the preview in Drive and check that the gree
 ```
 
 The sweep saves one model per condition. Rerunning the same command in the same setup reuses completed conditions. Read `masking-followup/margin-sweep/validation.json` and `validation.png`. The same validation rule applies: at least 95% of the unmasked ROC-AUC for each boundary finding and at least 90% less stripe-induced prediction shift. Record the eligible stripe-pair count and the selected margin, including a null selection.
+
+If you saved `split-with-masks.csv`, pass that same file as `--manifest` for the entire sweep. Report the final image counts and the number of unusable masks. Use a new `--run` folder if you already created a run using a different manifest.
 
 The existing 410-image test report covers the whole-image follow-up. The new margin comparison is exploratory. Use a fresh patient group for an independent evaluation after choosing a margin. The segmenter's ChestX-Det data come from NIH ChestX-14, so record that possible overlap when discussing how independently the full pipeline was tested. [ChestX-Det dataset](https://github.com/Deepwise-AILab/ChestX-Det-Dataset)
 

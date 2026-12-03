@@ -78,6 +78,10 @@ def main():
     segment.add_argument("--masks", type=Path, required=True)
     segment.add_argument("--weights-cache", type=Path)
     segment.add_argument("--preview", type=Path)
+    segment.add_argument(
+        "--usable-manifest", type=Path,
+        help="Save a separate split that keeps only X-rays with valid masks and preserves patient assignments.",
+    )
     segment.add_argument("--batch-size", type=int, default=4)
 
     args = parser.parse_args()
