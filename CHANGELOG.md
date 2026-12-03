@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-03 · Mo · 824097d · Record the larger masking results and render same-image mask figures
 - 2026-12-03 · Mo · 8735656 · Record the completed larger masking sweep and selected margin
 - 2026-12-03 · Mo · 43b27bf · Retry bad masks and save a consistent split for the sweep
 - 2026-12-03 · Mo · d5f7b3f · Restore a fresh Colab checkout before generating masks
