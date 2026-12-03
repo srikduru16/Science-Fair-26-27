@@ -72,6 +72,14 @@ def main():
     audit.add_argument("--boxes", type=Path, required=True)
     audit.add_argument("--output", type=Path, required=True)
 
+    segment = commands.add_parser("segment-masks", help="Generate lung masks for a saved patient split.")
+    segment.add_argument("--images", type=Path, required=True)
+    segment.add_argument("--manifest", type=Path, required=True)
+    segment.add_argument("--masks", type=Path, required=True)
+    segment.add_argument("--weights-cache", type=Path)
+    segment.add_argument("--preview", type=Path)
+    segment.add_argument("--batch-size", type=int, default=4)
+
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -97,6 +105,10 @@ def main():
             from .box_audit import run_box_audit
 
             run_box_audit(args)
+        elif args.command == "segment-masks":
+            from .segmentation import run_segmentation
+
+            run_segmentation(args)
         else:
             from .experiment import run
 

@@ -457,11 +457,11 @@ def run(args):
     if args.command == "sweep":
         if args.epochs < 1 or args.batch_size < 2 or args.size < 64 or args.learning_rate <= 0:
             raise ValueError("Use epochs >= 1, batch size >= 2, size >= 64, and a positive learning rate.")
-        if args.train_head_only and (not args.baseline_only or not (args.imagenet or args.chexpert)
-                                     or args.masks is not None):
-            raise ValueError("Use --train-head-only with --baseline-only and a pretrained model, without --masks.")
-        if args.chexpert and (not args.train_head_only or args.size != 224):
-            raise ValueError("Use --chexpert with --train-head-only and --size 224.")
+        if args.train_head_only and not (args.imagenet or args.chexpert):
+            raise ValueError("Use --train-head-only with a pretrained model.")
+        if args.chexpert and (not args.train_head_only or args.size != 224
+                              or not args.baseline_only or args.masks is not None):
+            raise ValueError("Use --chexpert with --baseline-only, --train-head-only, and --size 224, without masks.")
         config = {
             "manifest_sha256": manifest_hash, "epochs": args.epochs, "batch_size": args.batch_size,
             "size": args.size, "learning_rate": args.learning_rate, "seed": args.seed,

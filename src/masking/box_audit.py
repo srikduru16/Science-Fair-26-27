@@ -3,9 +3,9 @@
 import numpy as np
 import pandas as pd
 from PIL import Image
-import torch
 
 from .data import LABELS, MARGINS, apply_margin, index_png
+from .segmentation import load_segmenter, segment_lungs
 
 ANNOTATION_SIZE = 1024
 AUDIT_SIZE = 224
@@ -44,29 +44,6 @@ def box_pixel_areas(x, y, width, height, size):
     return weights
 
 
-def load_segmenter(cache):
-    try:
-        import torchxrayvision as xrv
-    except ImportError as error:
-        raise ValueError("Install torchxrayvision==1.5.7 to generate lung masks.") from error
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Loading the ChestX-Det PSPNet lung segmenter on {device}.", flush=True)
-    model = xrv.baseline_models.chestx_det.PSPNet(cache_dir=str(cache)).to(device).eval()
-    channels = [model.targets.index(label) for label in ("Left Lung", "Right Lung")]
-    return model, channels, device
-
-
-@torch.inference_mode()
-def segment_lungs(image, model, channels, device):
-    square = image.resize((512, 512), Image.Resampling.BILINEAR)
-    pixels = torch.from_numpy(np.asarray(square, dtype=np.float32))[None, None].to(device)
-    logits = model((2 * pixels / 255 - 1) * 1024)[0, channels]
-    # A sigmoid probability of at least 0.5 corresponds to a nonnegative logit.
-    lungs = (logits >= 0).any(dim=0).cpu().numpy()
-    mask = Image.fromarray(lungs.astype(np.uint8) * 255)
-    return mask.resize(image.size, Image.Resampling.NEAREST)
-
-
 def run_box_audit(args):
     images = index_png(args.images)
     annotations = read_boxes(args.boxes)
@@ -88,7 +65,7 @@ def run_box_audit(args):
         else:
             if segmenter is None:
                 segmenter = load_segmenter(args.output / ".torchxrayvision")
-            mask = segment_lungs(image, *segmenter)
+            mask, = segment_lungs([image], *segmenter)
         if mask.size != image.size or mask.getextrema() != (0, 255):
             raise ValueError(f"Invalid lung mask for {filename}.")
         base_mask = np.asarray(mask.resize((AUDIT_SIZE, AUDIT_SIZE), Image.Resampling.NEAREST)) > 0

@@ -454,6 +454,44 @@ print((run_dir / "heldout.json").read_text())
 
 This follow-up compares how well the models rank diseases. The synthetic stripe and mask trade-off require a separate sweep with matching masks. To compare the training recipes, use their scores on the same split. The original pilot used a different set of patients.
 
+## Repeat the masking and stripe experiment on 4,999 X-rays
+
+The completed 4,999-image follow-up scored whole images. To test the original masking question on the larger split, reuse `masking-followup/split.csv` and train all seven conditions. Fit each scoring layer with the same frozen ImageNet feature extractor, input size, seed, class weighting, and training settings. Each condition is scored on the same 436 validation X-rays. The code adds the stripe before applying the mask, and compares paired predictions to measure the mark's effect.
+
+### Generate and review the masks
+
+Use a GPU Colab session with Drive mounted and the project installed. This cell generates PSPNet masks for all 4,999 images in the saved split, checks their dimensions and pixel values, and creates a preview. Rerunning the cell reuses valid masks in the new folder. The weights path reuses the cache from the earlier box audit if present.
+
+```python
+%cd /content/Science-Fair-26-27
+%pip install -q torchxrayvision==1.5.7
+!git pull --ff-only && PYTHONPATH=src python -u -m masking segment-masks \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split.csv \
+  --masks /content/drive/MyDrive/masking-followup/lung-masks \
+  --weights-cache /content/drive/MyDrive/masking-box-audit/.torchxrayvision \
+  --preview /content/drive/MyDrive/masking-followup/mask-preview.png
+```
+
+Look for `Ready: 4,999 masks.` Open the preview in Drive and check that the green broadly covers both lung fields. The preview samples training and validation X-rays. Record the spot-check outcome before training.
+
+### Run the seven-condition comparison
+
+```python
+%cd /content/Science-Fair-26-27
+!PYTHONPATH=src python -u -m masking sweep \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split.csv \
+  --masks /content/drive/MyDrive/masking-followup/lung-masks \
+  --run /content/drive/MyDrive/masking-followup/margin-sweep \
+  --imagenet --train-head-only --balance-labels \
+  --size 160 --batch-size 32 --epochs 12 --learning-rate 0.001 --seed 42
+```
+
+The sweep saves one model per condition. Rerunning the same command in the same setup reuses completed conditions. Read `masking-followup/margin-sweep/validation.json` and `validation.png`. The same validation rule applies: at least 95% of the unmasked ROC-AUC for each boundary finding and at least 90% less stripe-induced prediction shift. Record the eligible stripe-pair count and the selected margin, including a null selection.
+
+The existing 410-image test report covers the whole-image follow-up. The new margin comparison is exploratory. Use a fresh patient group for an independent evaluation after choosing a margin. The segmenter's ChestX-Det data come from NIH ChestX-14, so record that possible overlap when discussing how independently the full pipeline was tested. [ChestX-Det dataset](https://github.com/Deepwise-AILab/ChestX-Det-Dataset)
+
 ## How we choose a margin
 
 For each condition, report ROC-AUC and average precision for each disease. ROC-AUC measures how well predictions rank positive cases above negative cases. For Effusion and Cardiomegaly, the current rule requires at least 95% of the unmasked model's ROC-AUC for each condition. For example, 95% of an unmasked ROC-AUC of 0.80 is 0.76.
