@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-03 · Mo · d5f7b3f · Restore a fresh Colab checkout before generating masks
 - 2026-12-03 · Mo · 25a889e · Run the seven masking conditions on the larger follow-up split
 - 2026-12-01 · Mo · 58b86ac · Record Ahmed's annotated box visibility results
 - 2026-12-01 · Mo · eaf61de · Measure annotated box visibility across lung-mask margins
