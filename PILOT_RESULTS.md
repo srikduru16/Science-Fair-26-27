@@ -122,4 +122,8 @@ The original model ranked cases above chance for all three comparisons on this s
 
 With the same training settings and patient split, the 160 × 160 input scored **0.1915** mean validation average precision and the 320 × 320 input scored **0.1150**. The higher-resolution score was **0.0765 lower**, with a paired patient bootstrap 95% interval of **[−0.2238, +0.0086]** for the change. The observed result favored 160 × 160, and the interval includes zero. We kept the 160 × 160 model and its original held-out results.
 
+## Larger masking and stripe experiment
+
+Ahmed's Colab log records that all seven conditions trained on the same 4,151 X-rays with valid masks. The sweep selected the 0% margin on validation. The selection rule required at least 95% of the unmasked ROC-AUC for Effusion and Cardiomegaly separately, and at least a 90% reduction in mean prediction shift from the synthetic stripe. The exact scores and eligible pair counts are pending from the saved validation report.
+
 Numerical results come from Ahmed's Colab validation, held-out, and coverage reports. [Project design](PROJECT.md) and [team progress](PROGRESS.md)
