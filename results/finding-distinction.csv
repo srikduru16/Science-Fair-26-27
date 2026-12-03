@@ -1,0 +1,4 @@
+finding,positive_validation_images,validation_images_with_other_findings,original_roc_auc,refitted_roc_auc
+Pneumonia,6,34,0.8088235294117647,0.7156862745098038
+Effusion,21,19,0.6365914786967419,0.5989974937343359
+Cardiomegaly,18,22,0.6792929292929292,0.601010101010101

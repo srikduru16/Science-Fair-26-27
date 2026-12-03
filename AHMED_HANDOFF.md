@@ -2,6 +2,8 @@
 
 Hi Ahmed! This is the shared science-fair project. Start here to catch up, and ask the assistant to help you through any step.
 
+Send your teammate the [partner handoff](PARTNER_HANDOFF.md) for the results CSVs, code, and project Drive paths.
+
 ## What we're studying
 
 We're investigating whether expanding a lung mask around chest X-rays preserves signs of diseases near the lung boundary while reducing a model's sensitivity to background artifacts. The experiment compares seven conditions: 0%, 5%, 10%, 15%, 20%, 25%, and an unmasked baseline. The classifier predicts Pneumonia, Effusion, and Cardiomegaly. See [PROJECT.md](PROJECT.md) for the full research plan and selection rule.

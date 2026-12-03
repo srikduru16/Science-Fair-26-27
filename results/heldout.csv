@@ -1,0 +1,7 @@
+study,condition,finding,test_images,test_patients,positive_images,positive_patients,roc_auc,average_precision,artifact_pairs,mean_artifact_shift
+500-image-pilot,unmasked,Pneumonia,76,51,1,1,0.18666666666666665,0.016129032258064516,75,0.004880321212112904
+500-image-pilot,unmasked,Effusion,76,51,10,,0.4772727272727273,0.24146493051756207,75,0.004880321212112904
+500-image-pilot,unmasked,Cardiomegaly,76,51,4,,0.6076388888888888,0.12363865581828969,75,0.004880321212112904
+4999-image-whole-image-follow-up,unmasked,Pneumonia,410,200,7,5,0.7802197802197802,0.15416007820674862,0,
+4999-image-whole-image-follow-up,unmasked,Effusion,410,200,15,12,0.8129957805907173,0.2646366481739826,0,
+4999-image-whole-image-follow-up,unmasked,Cardiomegaly,410,200,23,15,0.8257499157398046,0.3258742000627964,0,

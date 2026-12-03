@@ -1,0 +1,10 @@
+recipe,mean_validation_average_precision
+Original 160 × 160 ImageNet features with a trained scoring layer,0.1915
+One epoch of last-block fine-tuning at learning rate 0.0001,0.1303
+Best of three epochs of last-block fine-tuning at learning rate 0.00001,0.1889
+Regularized scoring layer on whole-image features,0.1652
+Original model blended with region-aware scores,0.1900
+320 × 320 inputs,0.1150
+Original CheXpert scoring layer,0.1290
+Best evaluated CheXpert scoring layer adapted on NIH X-rays,0.1225
+New scoring layer chosen by patient-grouped folds with contrast weight 0,0.1239

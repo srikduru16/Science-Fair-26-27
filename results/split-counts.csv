@@ -1,0 +1,7 @@
+study,split,images,patients,pneumonia_positive_images,effusion_positive_images,cardiomegaly_positive_images,pneumonia_positive_patients,effusion_positive_patients,cardiomegaly_positive_patients
+500-image-pilot,train,344,233,4,35,11,,,
+500-image-pilot,validation,80,50,1,12,3,1,,
+500-image-pilot,test,76,51,1,10,4,1,,
+4999-image-whole-image-follow-up,train,4153,935,52,451,155,37,147,63
+4999-image-whole-image-follow-up,validation,436,200,6,21,18,6,18,15
+4999-image-whole-image-follow-up,test,410,200,7,15,23,5,12,15
