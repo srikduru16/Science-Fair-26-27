@@ -117,7 +117,7 @@ def apply_margin(mask, margin):
     return distance_transform_edt(~mask) <= radius if margin else mask
 
 
-def add_artifact(image, mask):
+def add_artifact(image, mask, *, opposite=False):
     """Add a fixed barcode-like pattern in background beside the lower lung."""
     height, width = mask.shape
     rows, columns = np.where(mask)
@@ -131,7 +131,7 @@ def add_artifact(image, mask):
     right = int(band_cols.max()) + 1
     mark_width = max(4, width // 14)
     gap = max(1, width // 100)
-    if left >= width - right:
+    if (left >= width - right) != opposite:
         end = left - gap
         start = end - mark_width
     else:

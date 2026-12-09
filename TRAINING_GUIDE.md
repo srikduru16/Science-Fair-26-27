@@ -527,6 +527,23 @@ The 0% mask just cleared the Effusion retention cutoff on validation. This check
 
 Draws missing either label outcome for any finding are excluded. If a metric is undefined in some of the remaining draws, its interval uses the finite values. An undefined metric counts as failing the joint rule. Report how many draws contributed to each result. A bootstrap interval that crosses a target means that target's status changes across plausible resamples of this validation set.
 
+### Stress-test the saved mask models
+
+This validation audit compares the saved tight 0% and unmasked checkpoints under 12 stripe variants and two brightness changes. It places the stripe at four locations and uses three intensities at each location. For each trial it reports disease ranking across the full validation set and mean absolute score change on eligible pairs. The trial checks prediction stability under synthetic changes. Independent testing on fresh patients remains open.
+
+```python
+%cd /content/Science-Fair-26-27
+!git pull --ff-only && PYTHONPATH=src python -u -m masking stress-test \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split-with-masks.csv \
+  --masks /content/drive/MyDrive/masking-followup/lung-masks \
+  --run /content/drive/MyDrive/masking-followup/margin-sweep \
+  --output /content/drive/MyDrive/masking-followup/margin-sweep/stress-test.json \
+  --budget-minutes 110
+```
+
+The budget is checked between trials. Completed trials are saved in Drive and reused on rerun. A GPU can finish earlier. Use the paired score shift and the disease metrics together when interpreting a trial.
+
 ### Make the mask overlay and expansion figures
 
 This cell uses one validation X-ray, its saved mask, and the input size from the completed sweep. By default it picks the example with a fixed seed and shows the 10% expansion. It saves both PNGs in Drive.

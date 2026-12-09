@@ -95,3 +95,4 @@ Add a short entry whenever you make meaningful progress, including work done in 
 ## 2026-12-08 · Ahmed
 
 - Added a paired patient bootstrap check for the tight-mask result. It uses the saved validation checkpoints to estimate uncertainty in the boundary AUC ratios, stripe suppression, and Pneumonia AUC change. The report includes the fraction of resamples that pass the original rule. The NIH uncertainty results are pending.
+- Added a resumable validation stress test comparing the saved unmasked and tight-mask models across stripe locations, stripe intensities, and brightness changes. The NIH results are pending in Colab.
