@@ -511,6 +511,22 @@ If you saved `split-with-masks.csv`, pass that same file as `--manifest` for the
 
 The existing 410-image test report covers the whole-image follow-up. The new margin comparison is exploratory. Use a fresh patient group for an independent evaluation after choosing a margin. The segmenter's ChestX-Det data come from NIH ChestX-14, so record that possible overlap when discussing how independently the full pipeline was tested. [ChestX-Det dataset](https://github.com/Deepwise-AILab/ChestX-Det-Dataset)
 
+### Check uncertainty in the selected mask result
+
+The 0% mask just cleared the Effusion retention cutoff on validation. This check scores the saved 0% and unmasked checkpoints, then resamples patients as groups, keeping all of each selected patient's X-rays together. Both models use the same draws. The report gives 95% bootstrap intervals for both disease AUC ratios, stripe suppression, and the change in Pneumonia AUC. It also gives the fraction of usable draws that met all three targets. This describes stability on the validation patients used to select the mask. A new patient group is needed for independent confirmation.
+
+```python
+%cd /content/Science-Fair-26-27
+!git pull --ff-only && PYTHONPATH=src python -u -m masking mask-uncertainty \
+  --images /content/drive/MyDrive/images_001 \
+  --manifest /content/drive/MyDrive/masking-followup/split-with-masks.csv \
+  --masks /content/drive/MyDrive/masking-followup/lung-masks \
+  --run /content/drive/MyDrive/masking-followup/margin-sweep \
+  --output /content/drive/MyDrive/masking-followup/margin-sweep/mask-uncertainty.json
+```
+
+Draws missing either label outcome for any finding are excluded. If a metric is undefined in some of the remaining draws, its interval uses the finite values. An undefined metric counts as failing the joint rule. Report how many draws contributed to each result. A bootstrap interval that crosses a target means that target's status changes across plausible resamples of this validation set.
+
 ### Make the mask overlay and expansion figures
 
 This cell uses one validation X-ray, its saved mask, and the input size from the completed sweep. By default it picks the example with a fixed seed and shows the 10% expansion. It saves both PNGs in Drive.

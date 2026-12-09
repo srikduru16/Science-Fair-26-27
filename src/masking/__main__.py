@@ -10,7 +10,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    for command in ("prepare", "sweep", "evaluate", "gradcam", "predict", "demo", "compare-validation"):
+    for command in ("prepare", "sweep", "evaluate", "gradcam", "predict", "demo", "compare-validation",
+                    "mask-uncertainty"):
         options = commands.add_parser(command)
         options.add_argument("--images", type=Path, required=True)
         options.add_argument("--masks", type=Path,
@@ -32,12 +33,15 @@ def main():
                                  required=command == "gradcam", default="unmasked")
         if command == "gradcam":
             options.add_argument("--label", choices=LABELS, required=True)
-        if command in ("gradcam", "demo", "compare-validation"):
+        if command in ("gradcam", "demo", "compare-validation", "mask-uncertainty"):
             options.add_argument("--output", type=Path, required=True)
         if command == "compare-validation":
             options.add_argument("--reference-run", type=Path, required=True)
+        if command in ("compare-validation", "mask-uncertainty"):
             options.add_argument("--resamples", type=int, default=2000)
             options.add_argument("--seed", type=int, default=42)
+        if command == "mask-uncertainty":
+            options.add_argument("--margin", type=int, choices=MARGINS[:-1], default=0)
         if command == "sweep":
             options.add_argument("--epochs", type=int, default=5)
             options.add_argument("--batch-size", type=int, default=16)
@@ -114,6 +118,10 @@ def main():
             from .comparison import compare_validation
 
             compare_validation(args)
+        elif args.command == "mask-uncertainty":
+            from .comparison import mask_uncertainty
+
+            mask_uncertainty(args)
         elif args.command == "box-audit":
             from .box_audit import run_box_audit
 

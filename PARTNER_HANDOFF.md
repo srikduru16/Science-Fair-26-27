@@ -15,6 +15,8 @@ The larger masking experiment selected the **tight 0% mask** on 436 validation X
 
 The [one-page results handout](presentation/science-fair-results.pdf) summarizes the 500-image pilot and the whole-image follow-up. Use the [larger masking results](PILOT_RESULTS.md#larger-masking-and-stripe-experiment) for the latest margin comparison.
 
+The [patient-level uncertainty check](TRAINING_GUIDE.md#check-uncertainty-in-the-selected-mask-result) uses the saved tight-mask and unmasked models. Its NIH results are pending in Colab.
+
 ## Use the results in a spreadsheet
 
 | Download | Contents |

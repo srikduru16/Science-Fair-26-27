@@ -91,3 +91,7 @@ Add a short entry whenever you make meaningful progress, including work done in 
 - Ahmed shared the larger sweep report. All seven conditions trained on 4,151 X-rays each. Validation included 436 X-rays and 432 stripe pairs. The tight mask retained 95.6% of the baseline Effusion ROC-AUC, reached 121.9% of baseline Cardiomegaly ROC-AUC, and eliminated the measured stripe shift. It was the only margin that passed. Pneumonia ROC-AUC fell from 0.858 to 0.517.
 - Added a Colab command that renders a saved lung mask overlay and a tight-versus-expanded comparison for the same validation X-ray.
 - Ahmed reported that the two mask figures were finished in Colab. Prepared a partner handoff with the aggregate results tables, code, and Drive locations for the figures and experiment files.
+
+## 2026-12-08 · Ahmed
+
+- Added a paired patient bootstrap check for the tight-mask result. It uses the saved validation checkpoints to estimate uncertainty in the boundary AUC ratios, stripe suppression, and Pneumonia AUC change. The report includes the fraction of resamples that pass the original rule. The NIH uncertainty results are pending.
