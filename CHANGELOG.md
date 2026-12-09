@@ -2,6 +2,7 @@
 
 For project milestones and Colab work, see [Team progress](PROGRESS.md).
 
+- 2026-12-09 · Mo · d7e2121 · Add a resumable validation robustness stress test
 - 2026-12-09 · Mo · 4c79c47 · Measure patient-level uncertainty for the selected mask
 - 2026-12-03 · Mo · eaf9269 · Publish partner handoff and aggregate experiment data
 - 2026-12-03 · Mo · 824097d · Record the larger masking results and render same-image mask figures
